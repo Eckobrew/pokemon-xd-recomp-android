@@ -1,3 +1,4 @@
+#include <xd_ui_theme.h>
 #include "xd_critical_capture.h"
 
 #include "xd_safari.h"
@@ -161,6 +162,7 @@ bool Do(const std::string& action, bool fromReplay) {
 }
 
 void DrawWindow() {
+  const xd::theme::Scope theme;
   ImGui::SetNextWindowPos(ImVec2(20, 20), ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowSize(ImVec2(420, 460), ImGuiCond_FirstUseEver);
   if (!ImGui::Begin("Cheats (stand-in page) - F5", &sShown)) {

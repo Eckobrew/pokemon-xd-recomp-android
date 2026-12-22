@@ -1,3 +1,4 @@
+#include <xd_ui_theme.h>
 #include <port_fps.h>
 
 #include <port_frame_rate.h>
@@ -62,8 +63,7 @@ void draw_notice() {
   const ImVec2 size = font->CalcTextSizeA(px, 100000.f, 0.f, sNotice.c_str());
   const float pad = px * 0.35f;
   const ImVec2 at(pad * 2.f, pad * 1.6f + px * 1.6f);
-  dl->AddRectFilled(ImVec2(at.x - pad, at.y - pad * 0.6f), ImVec2(at.x + size.x + pad, at.y + size.y + pad * 0.6f),
-                    IM_COL32(0, 0, 0, 170), pad);
+  xd::theme::Paint(dl, xd::theme::Part::Panel, ImVec2(at.x - pad, at.y - pad * 0.6f), ImVec2(at.x + size.x + pad, at.y + size.y + pad * 0.6f));
   dl->AddText(font, px, at, IM_COL32(240, 240, 240, 255), sNotice.c_str());
 }
 
@@ -145,7 +145,6 @@ extern "C" void PortFps_Frame(uint32_t gamePictures, uint32_t fields) {
   const ImVec2 size = font->CalcTextSizeA(px, 100000.f, 0.f, text);
   const float pad = px * 0.35f;
   const ImVec2 at(pad * 2.f, pad * 1.6f);
-  dl->AddRectFilled(ImVec2(at.x - pad, at.y - pad * 0.6f), ImVec2(at.x + size.x + pad, at.y + size.y + pad * 0.6f),
-                    IM_COL32(0, 0, 0, 150), pad);
+  xd::theme::Paint(dl, xd::theme::Part::Panel, ImVec2(at.x - pad, at.y - pad * 0.6f), ImVec2(at.x + size.x + pad, at.y + size.y + pad * 0.6f));
   dl->AddText(font, px, at, IM_COL32(240, 240, 240, 255), text);
 }

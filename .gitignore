@@ -27,3 +27,10 @@ extracted/
 # Python bytecode caches
 __pycache__/
 *.pyc
+
+# Android build products and local build logs
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/build-*.log

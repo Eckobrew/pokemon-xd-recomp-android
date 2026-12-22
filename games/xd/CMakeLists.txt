@@ -617,6 +617,9 @@ foreach (_src ${XD_GAME_SOURCES})
     list(APPEND _defs "savedataCreate=PortXD_NewGameCreate")
     list(APPEND _defs "floorLink=PortXD_MenuTopFloorLink")
   endif ()
+  if (_src MATCHES "/GSmovie/GSmovie\\.cpp$")
+    list(APPEND _defs "THPGXYuv2RgbDraw=PortXD_MovieDraw")
+  endif ()
   if (_src MATCHES "/menuLogoDemo\\.cpp$")
     list(APPEND _defs "GSmoviePlayCheck=PortXD_MoviePlayCheck" "GSmoviePlay=PortXD_MoviePlay")
   endif ()
@@ -672,7 +675,7 @@ foreach (_src ${XD_GAME_SOURCES})
     list(APPEND _defs "menuFightOpenWaza=PortXD_RealMenuFightOpenWaza" "GSmsgPrintRect=PortXD_FightPrintRect") # (the second: src/move_doc_fit.cpp, long descriptions of added moves scroll)
   endif ()
   if (_src MATCHES "/menuPokemonStatus[.]cpp$")
-    list(APPEND _defs "menuModelLoadPokemon=PortXD_SummaryModelLoad" "menuModelTerm=PortXD_SummaryModelTerm" "GSmsgPrintRect=PortXD_SummaryPrintRect") # (the last: src/move_doc_fit.cpp)
+    list(APPEND _defs "menuModelLoadPokemon=PortXD_SummaryModelLoad" "menuModelTerm=PortXD_SummaryModelTerm" "GSmsgPrintRect=PortXD_SummaryPrintRect" "windowDrawSprite=PortXD_TouchSummaryDrawSprite") # (the last: src/move_doc_fit.cpp & src/touch_game.cpp)
   endif ()
   if (_src MATCHES "/fightSeq/fightSeqWazaseq\\.cpp$")
     list(APPEND _defs "fightOutPokemonGetSoubiItemSoubiDataId=PortXD_Gen4GetSoubi" "fightWaza_GetZokusei=PortXD_Gen4WazaZokusei")
@@ -887,7 +890,25 @@ foreach (_src ${XD_GAME_SOURCES})
   elseif (_src MATCHES "/app/flashmenu/vecGraph\\.cpp$")
     list(APPEND _defs "GSprimDraw2DTexQuad4V=PortXD_FlashQuad4V" "GSprimDraw2DTexQuad4VCA=PortXD_FlashQuad4VCA")
   elseif (_src MATCHES "/game/menuPocketTool\\.cpp$")
-    list(APPEND _defs "winSpriteDraw=PortXD_PtWinSpriteDraw")
+    list(APPEND _defs "winSpriteDraw=PortXD_PtWinSpriteDraw" "windowDrawSprite2=PortXD_TouchPtDrawSprite2")
+  elseif (_src MATCHES "/game/menuReliveHall\\.cpp$")
+    list(APPEND _defs "menuPtSpriteDrawCenterColor=PortXD_TouchReliveDrawMarker")
+  elseif (_src MATCHES "/game/pokecolo\\.cpp$")
+    list(APPEND _defs "menuDaemon=PortXD_TouchMenuDaemon")
+  elseif (_src MATCHES "/game/menuData\\.c$")
+    list(APPEND _defs
+      "menuPokemonCursor=PortXD_TouchPokemonCursor"
+      "menuPocket2Cursor=PortXD_TouchPocket2Cursor"
+      "menuPocket2ActionCursor=PortXD_TouchPocket2ActionCursor"
+      "menuShopCursor=PortXD_TouchShopCursor"
+      "menuNameEntryCursor=PortXD_TouchNameEntryCursor"
+      "menuWorldMapCursor=PortXD_TouchWorldMapCursor"
+      "menuPokemonStatusCursor=PortXD_TouchPokemonStatusCursor"
+      "menuScriptWazaOshieCursor=PortXD_TouchWazaOshieCursor"
+      "menuPdaCursorCtrl=PortXD_TouchPdaCursorCtrl"
+      "menuPdaMailListCursorXD=PortXD_TouchPdaMailListCursor"
+      "menuPdaDPMListCursor=PortXD_TouchPdaDpmListCursor"
+      "menuPdaMemoListCursor=PortXD_TouchPdaMemoListCursor")
   endif ()
   if (_src MATCHES "/fight/fightActionFlow\\.cpp$")
     list(APPEND _defs "fightTrainerSelectFightAction=PortXD_NetSelectAction")
@@ -1281,6 +1302,13 @@ add_executable(xd_rulesets_test tools/xd_rulesets_test.cpp src/xd_rulesets.cpp)
 target_include_directories(xd_rulesets_test PRIVATE src)
 target_link_libraries(xd_rulesets_test PRIVATE engine_playthrough engine_rulesets)
 
+add_executable(xd_faithful_profile_test tests/faithful_profile_test.cpp)
+target_include_directories(xd_faithful_profile_test PRIVATE src)
+target_link_libraries(xd_faithful_profile_test PRIVATE xd_settings_list)
+
+add_executable(xd_touch_game_test tests/touch_game_test.cpp src/touch_hit.cpp)
+target_include_directories(xd_touch_game_test PRIVATE src)
+
 add_executable(xd_settings_test tools/xd_settings_test.cpp)
 target_link_libraries(xd_settings_test PRIVATE xd_settings_list)
 add_executable(xd_cli_options_test tools/xd_cli_options_test.cpp)
@@ -1420,6 +1448,9 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_executable(macho_symbols_test tools/macho_symbols_test.cpp)
 endif ()
 
+add_executable(xd_movie_fit_test tests/movie_fit_test.cpp)
+target_include_directories(xd_movie_fit_test PRIVATE src)
+
 add_executable(xd_rel_link_test tools/xd_rel_link_test.cpp src/data/rel_link.cpp src/data/main_program_map.cpp)
 if (MSVC)
   target_link_options(xd_rel_link_test PRIVATE /BASE:0x40000000 /DYNAMICBASE:NO)
@@ -1445,7 +1476,7 @@ set(XD_PROGRAM_PORT_SOURCES src/boot.c src/cli_boot.cpp src/disc_tables.cpp src/
   src/deck_hidden_ability.cpp
   src/held_items.cpp
   src/choice_lock.cpp
-  src/particle_check.cpp src/settings_menu.cpp src/ui_kit2.cpp src/speedups.cpp src/move_split.cpp src/gen4_moves.cpp src/xg_calc_harness.cpp src/xg_calc_questions.cpp src/gen4_abilities.cpp src/gen4_ability_effects.cpp src/mod_battle.cpp src/script_hooks.cpp src/field_pokemon.cpp src/script_global_ext.cpp src/script_gifts.cpp src/safari_battle.cpp src/script_events.cpp src/script_teams.cpp src/script_follower.cpp src/people_share.cpp src/follower_menu.cpp src/script_player2.cpp src/script_puppet.cpp src/script_puppet_legs.cpp src/mod_looks.cpp src/pack_locomotion.cpp src/script_ext.cpp src/minigame.cpp src/script_store.cpp src/common_script.cpp src/online_battle.cpp src/tables_file.cpp src/battle_replay.cpp src/trainer_card.cpp src/trainer_card_game.cpp src/trainer_card_page.cpp src/online_lobby.cpp src/online_setups.cpp src/online_mirror.cpp src/online_room.cpp src/online_team.cpp src/online_commit.cpp src/online_draft.cpp src/online_draft_game.cpp src/online_vs_row.cpp src/added_rows.cpp src/long_texts.cpp src/worldmap_places.cpp src/mod_mail.cpp src/species_tables.cpp src/gen4_pack.cpp src/gen57_pack.cpp src/xd_move_targets.cpp src/pack_match.cpp src/pack_tables.cpp src/gen4_machines.cpp src/gen4_xg.cpp src/replay_pacing.cpp src/audio_categories.cpp src/button_icons.cpp src/settings_switches.cpp src/hook_defaults.cpp src/menu_face_flush.cpp src/tm_names.cpp src/move_doc_fit.cpp src/shiny_odds.cpp src/hd_textures.cpp src/texture_observers.cpp src/type_icons.cpp src/modern_types.cpp src/speedrun.cpp src/mods_reload.cpp src/pokedex_data.cpp src/pokedex_decks.cpp src/pokedex_page.cpp src/memo_sprites.cpp src/trap_message.cpp src/mod_automake.cpp
+  src/particle_check.cpp src/settings_menu.cpp src/touch_hit.cpp src/touch_game.cpp src/ui_kit2.cpp src/speedups.cpp src/move_split.cpp src/gen4_moves.cpp src/xg_calc_harness.cpp src/xg_calc_questions.cpp src/gen4_abilities.cpp src/gen4_ability_effects.cpp src/mod_battle.cpp src/script_hooks.cpp src/field_pokemon.cpp src/script_global_ext.cpp src/script_gifts.cpp src/safari_battle.cpp src/script_events.cpp src/script_teams.cpp src/script_follower.cpp src/people_share.cpp src/follower_menu.cpp src/script_player2.cpp src/script_puppet.cpp src/script_puppet_legs.cpp src/mod_looks.cpp src/pack_locomotion.cpp src/script_ext.cpp src/minigame.cpp src/script_store.cpp src/common_script.cpp src/online_battle.cpp src/tables_file.cpp src/battle_replay.cpp src/trainer_card.cpp src/trainer_card_game.cpp src/trainer_card_page.cpp src/online_lobby.cpp src/online_setups.cpp src/online_mirror.cpp src/online_room.cpp src/online_team.cpp src/online_commit.cpp src/online_draft.cpp src/online_draft_game.cpp src/online_vs_row.cpp src/added_rows.cpp src/long_texts.cpp src/worldmap_places.cpp src/mod_mail.cpp src/species_tables.cpp src/gen4_pack.cpp src/gen57_pack.cpp src/xd_move_targets.cpp src/pack_match.cpp src/pack_tables.cpp src/gen4_machines.cpp src/gen4_xg.cpp src/replay_pacing.cpp src/audio_categories.cpp src/button_icons.cpp src/settings_switches.cpp src/hook_defaults.cpp src/menu_face_flush.cpp src/tm_names.cpp src/move_doc_fit.cpp src/shiny_odds.cpp src/hd_textures.cpp src/texture_observers.cpp src/type_icons.cpp src/modern_types.cpp src/speedrun.cpp src/mods_reload.cpp src/pokedex_data.cpp src/pokedex_decks.cpp src/pokedex_page.cpp src/memo_sprites.cpp src/trap_message.cpp src/mod_automake.cpp
   src/widescreen.cpp src/field_orbit.cpp src/long_names.cpp src/menu_int_hook.cpp src/save_picker.cpp src/mod_mode.cpp src/title_job.cpp src/title_pcbox.cpp src/rental_box.cpp src/playthrough.cpp src/challenges.cpp src/level_caps.cpp src/battles_won.cpp src/discord_presence.cpp src/stream_overlay.cpp src/stream_overlay_assets.cpp src/walk_helper.cpp src/live_console.cpp src/gen4_evolutions.cpp src/gen4_eevee.cpp src/pc_trade.cpp src/starter.cpp src/save_ext.cpp src/memo_overflow.cpp src/xd_rulesets.cpp src/gen_rules.cpp src/forms.cpp src/forms_battle.cpp src/forms_shop.cpp src/forms_summary.cpp src/hidden_ability.cpp src/real_windows.cpp src/port_window.cpp src/xd_extra_shadows.cpp src/xd_shadow_capacity.cpp src/xd_pc_boxes.cpp src/online_edited.cpp src/exp_share_all.cpp src/savestate.cpp src/critical_capture.cpp src/forms_moves.cpp src/mega_fx.cpp src/blur_option.cpp src/auto_save.cpp src/people_rows.cpp src/sharp_text.cpp src/font_extra.cpp src/xg_battle_cds.cpp src/xg_restore.cpp src/forms_glass.cpp src/forms_catalog.cpp src/continue_people.cpp)
 if (XD_HAVE_FIELD_MENU_FREE)
   set_source_files_properties(src/auto_save.cpp PROPERTIES COMPILE_DEFINITIONS "XD_HAVE_FIELD_MENU_FREE=1")
@@ -1516,9 +1547,15 @@ if (ANDROID)
   set_target_properties(xd PROPERTIES OUTPUT_NAME xdgame)
   add_library(xd_android_main SHARED ${PROJECT_SOURCE_DIR}/platform/os/android_stub.c)
   target_link_libraries(xd_android_main PRIVATE log dl)
+  target_link_options(xd_android_main PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)
   add_dependencies(xd_android_main xd)
   borealis_configure_android_application(xd_android_main) # libmain.so, the properties file for the Gradle side
-  target_link_libraries(xd PRIVATE xd_android_launcher)
+  if (XD_FAITHFUL_ONLY)
+    target_sources(xd PRIVATE ${PROJECT_SOURCE_DIR}/platform/os/android_restart.cpp
+      ${PROJECT_SOURCE_DIR}/platform/os/android_convert.cpp ${PROJECT_SOURCE_DIR}/platform/os/android_install.cpp)
+  else ()
+    target_link_libraries(xd PRIVATE xd_android_launcher)
+  endif ()
 else ()
   add_executable(xd ${XD_PROGRAM_PORT_SOURCES} $<TARGET_OBJECTS:xd_game> $<TARGET_OBJECTS:xd_musyx>)
 endif ()
@@ -1531,7 +1568,7 @@ file(STRINGS "${XD_SNAPSHOT_DIR}/src/game/pxdvs/app/fight/fightSeq/fightSeqWazas
 if (_xd_metro_never)
   set_property(SOURCE src/added_rows.cpp APPEND PROPERTY COMPILE_DEFINITIONS XD_HAVE_METRONOME_NEVER_PICK=1)
 endif ()
-set_property(SOURCE src/ui_kit2.cpp src/warp.cpp src/render_icon.cpp src/pack_motions.cpp src/field_pokemon.cpp src/settings_menu.cpp src/playthrough.cpp src/audio_categories.cpp src/button_icons.cpp src/settings_switches.cpp src/hd_textures.cpp src/sharp_text.cpp src/texture_observers.cpp src/type_icons.cpp
+set_property(SOURCE src/ui_kit2.cpp src/touch_game.cpp src/warp.cpp src/render_icon.cpp src/pack_motions.cpp src/field_pokemon.cpp src/settings_menu.cpp src/playthrough.cpp src/audio_categories.cpp src/button_icons.cpp src/settings_switches.cpp src/hd_textures.cpp src/sharp_text.cpp src/texture_observers.cpp src/type_icons.cpp
   src/replay_pacing.cpp src/widescreen.cpp src/online_mirror.cpp src/fsys_unpack_cost.cpp src/challenges.cpp src/walk_helper.cpp src/gen4_eevee.cpp src/online_draft_game.cpp src/pokedex_data.cpp src/forms_moves.cpp src/pokedex_decks.cpp src/pokedex_page.cpp src/memo_sprites.cpp src/stream_overlay.cpp src/online_vs_row.cpp src/pc_trade.cpp src/starter.cpp src/forms_battle.cpp src/mega_fx.cpp src/forms_shop.cpp src/menu_int_hook.cpp src/menu_face_flush.cpp src/follower_menu.cpp src/people_share.cpp APPEND PROPERTY INCLUDE_DIRECTORIES ${PROJECT_SOURCE_DIR}/platform/compat/include
   ${XD_AURORA_DIR}/include ${XD_SNAPSHOT_DIR}/include)
 if (MSVC)

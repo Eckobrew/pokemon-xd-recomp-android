@@ -1,5 +1,7 @@
 # Pokémon XD: Gale of Darkness — PC Port
 
+This checkout includes a [faithful, direct-boot Android edition](docs/ANDROID_FAITHFUL.md). Build it with `./build_android.sh`; the upstream feature list below describes the full port.
+
 [![Discord: join](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/XVbDVXH4Pn)
 
 A native port of **Pokémon XD: Gale of Darkness** (GameCube, USA, `GXXE01`) for Windows, Linux, Mac and Android, built from the

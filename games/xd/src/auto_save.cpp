@@ -17,6 +17,7 @@
 #include <thread>
 
 extern "C" {
+uint32_t PortVI_GetFlipCount(void);
 #ifdef XD_HAVE_FIELD_MENU_FREE
 extern int32_t (*PortXD_FieldMenuFree)(void);
 #else
@@ -220,13 +221,22 @@ bool FreeMoment() {
   return SaveNow(trigger);
 }
 
+static std::atomic<uint32_t> sLastFieldFreeFlip{~0u};
+
 #ifdef XD_HAVE_FIELD_MENU_FREE
-int32_t FieldMenuFree(void) { return FreeMoment() ? 1 : 0; }
+int32_t FieldMenuFree(void) {
+  sLastFieldFreeFlip.store(PortVI_GetFlipCount(), std::memory_order_relaxed);
+  return FreeMoment() ? 1 : 0;
+}
 struct Install {
   Install() { PortXD_FieldMenuFree = &FieldMenuFree; }
 } sInstall;
 #endif
 
+}
+
+extern "C" uint32_t PortXD_LastFieldFreeFlip(void) {
+  return sLastFieldFreeFlip.load(std::memory_order_relaxed);
 }
 
 namespace xd::autosave {

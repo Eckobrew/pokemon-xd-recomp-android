@@ -540,9 +540,14 @@ static void linux_heap_low_enough(char** argv) {
 #endif
 
 #ifdef __ANDROID__
+#include <SDL3/SDL_system.h>
 void PortAndroid_StdioToLogcat(void);
 static void android_read_env_file(void) {
-  FILE* f = fopen("/data/data/net.pokemonxdpc.port/files/xd_env.txt", "r");
+  char path[4096];
+  const char* internal = SDL_GetAndroidInternalStoragePath();
+  if (internal == NULL) return;
+  snprintf(path, sizeof path, "%s/xd_env.txt", internal);
+  FILE* f = fopen(path, "r");
   char line[1024];
   if (f == NULL) return;
   while (fgets(line, sizeof(line), f) != NULL) {
@@ -556,7 +561,10 @@ static void android_read_env_file(void) {
   fclose(f);
 }
 static void android_read_restart_file(void) {
-  const char* name = "/data/data/net.pokemonxdpc.port/files/xd_restart_env.txt";
+  char name[4096];
+  const char* internal = SDL_GetAndroidInternalStoragePath();
+  if (internal == NULL) return;
+  snprintf(name, sizeof name, "%s/xd_restart_env.txt", internal);
   FILE* f = fopen(name, "r");
   char line[1024];
   if (f == NULL) return;
@@ -708,7 +716,7 @@ int aurora_main(int argc, char** argv) {
     }
   }
   PortCrash_Install();
-#ifdef __ANDROID__
+#if defined(__ANDROID__) && !defined(XD_FAITHFUL_ONLY)
   PortRunStatus_NotePreviousExits("Pokemon XD");
   {
     extern bool PortXD_TestRun(void);
@@ -784,7 +792,11 @@ int aurora_main(int argc, char** argv) {
     snprintf(detail, sizeof detail, "%.690s", PortMem_StartFailureNote());
     PortAndroid_WriteStartFailure(PortUser_FolderUtf8("Pokemon XD"), detail);
     snprintf(text, sizeof text, "%s\n\n%s\n\n%.600s", Tr("Could not place the game's memory at its GameCube addresses (0x80000000, 0xE0000000)"),
+#ifdef XD_FAITHFUL_ONLY
+             Tr("This phone's runtime is already using the memory this build needs. A startup report was saved in the app's files, accessible through Android's Files app."),
+#else
              Tr("Nothing is wrong with your disc. Opening the app again will not change this: the phone's own runtime is using that part of memory. Please open Reports in the launcher, export the newest report and send it with your phone's model name."),
+#endif
              detail);
     return fail(text);
 #else
@@ -1237,6 +1249,7 @@ int aurora_main(int argc, char** argv) {
     PortVideo_SetSettingsSaver(PortXD_SaveSettings);
     PortTouchPad_Init(PortXD_SaveSettings);
     PortTouchPad_SetContext(PortXD_TouchContext);
+    { extern void PortXD_TouchGameInit(void); PortXD_TouchGameInit(); }
   }
   {
     char icon[1024];

@@ -132,7 +132,7 @@ void Draw(ImDrawList* dl, float t) {
   sw.s = H / 480.f;
   const float gw = W / sw.s;
   auto At = [&](float x, float y) { return ImVec2(x * sw.s, y * sw.s); };
-  dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(7, 4, 15, 255));
+  dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(20, 20, 22, 255));
 
   const Pic sky = PicOf(Rendered("backgrounds", "title_scene"));
   if (sky.ok) {
@@ -141,14 +141,14 @@ void Draw(ImDrawList* dl, float t) {
     const float cover = std::max(gw / sky.w, 480.f / sky.h) * scale;
     const float sw2 = sky.w * cover, sh2 = sky.h * cover;
     const float x0 = (gw - sw2) / 2.f + dx, y0 = (480.f - sh2) / 2.f + dy;
-    dl->AddImage(sky.id, At(x0, y0), At(x0 + sw2, y0 + sh2), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(150, 136, 172, 255));
+    dl->AddImage(sky.id, At(x0, y0), At(x0 + sw2, y0 + sh2), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(150, 150, 150, 255));
   } else {
-    dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0x22, 0x10, 0x48, 255), IM_COL32(0x22, 0x10, 0x48, 255),
-                                IM_COL32(0x07, 0x04, 0x0F, 255), IM_COL32(0x07, 0x04, 0x0F, 255));
+    dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0x50, 0x08, 0x0C, 255), IM_COL32(0x50, 0x08, 0x0C, 255),
+                                IM_COL32(0x14, 0x14, 0x16, 255), IM_COL32(0x14, 0x14, 0x16, 255));
     for (int i = 0; i < 60; i++) {
       const float sx = std::fmod(static_cast<float>(i) * 97.31f, 1.f) * gw, sy = std::fmod(static_cast<float>(i) * 0.6180339f, 1.f) * 300.f;
       const float tw = 0.5f + 0.5f * std::sin(t * 1.3f + static_cast<float>(i));
-      dl->AddCircleFilled(At(sx, sy), (0.6f + 0.6f * tw) * sw.s, IM_COL32(0xD8, 0xCC, 0xFF, static_cast<int>(60 + 120 * tw)), 8);
+      dl->AddCircleFilled(At(sx, sy), (0.6f + 0.6f * tw) * sw.s, IM_COL32(0xC0, 0xC0, 0xC8, static_cast<int>(60 + 120 * tw)), 8);
     }
   }
 
@@ -160,7 +160,7 @@ void Draw(ImDrawList* dl, float t) {
     const float ly = 294.f - lh / 2.f - 480.f * 0.016f * (0.5f - 0.5f * std::cos(t * 6.2831853f / 3.2f));
     for (int g = 4; g >= 1; g--) {
       const float e = 5.f * static_cast<float>(g);
-      dl->AddImage(lugia.id, At(lx - e, ly - e * 0.8f), At(lx + lw + e, ly + lh + e * 0.8f), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(0xA0, 0x70, 0xFF, 40));
+      dl->AddImage(lugia.id, At(lx - e, ly - e * 0.8f), At(lx + lw + e, ly + lh + e * 0.8f), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(0xC0, 0xC0, 0xC8, 40));
     }
     dl->AddImage(lugia.id, At(lx, ly), At(lx + lw, ly + lh), ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, 225));
   }
@@ -170,12 +170,12 @@ void Draw(ImDrawList* dl, float t) {
     float y = std::fmod(p.y - p.v * t * 60.f, 1.1f);
     if (y < -0.05f) y += 1.1f;
     const float x = (p.x + std::sin(t / 1.8f + p.w) * 0.01f) * gw, yy = y * 480.f, r = p.r * 0.9f;
-    dl->AddCircleFilled(At(x, yy), r * 3.f * sw.s, IM_COL32(0x7B, 0x3C, 0xFF, 26), 12);
-    dl->AddCircleFilled(At(x, yy), r * 1.4f * sw.s, IM_COL32(0xBE, 0x96, 0xFF, 70), 10);
-    dl->AddCircleFilled(At(x, yy), r * 0.6f * sw.s, IM_COL32(0xE6, 0xD6, 0xFF, 150), 8);
+    dl->AddCircleFilled(At(x, yy), r * 3.f * sw.s, IM_COL32(0x96, 0x14, 0x18, 26), 12);
+    dl->AddCircleFilled(At(x, yy), r * 1.4f * sw.s, IM_COL32(0xFF, 0x98, 0x88, 70), 10);
+    dl->AddCircleFilled(At(x, yy), r * 0.6f * sw.s, IM_COL32(0xF0, 0xF0, 0xF0, 150), 8);
   }
 
-  const ImU32 clear = IM_COL32(5, 2, 15, 0), dark = IM_COL32(5, 2, 15, 210);
+  const ImU32 clear = IM_COL32(0, 0, 0, 0), dark = IM_COL32(0, 0, 0, 210);
   dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W, H * 0.22f), dark, dark, clear, clear);
   dl->AddRectFilledMultiColor(ImVec2(0, H * 0.70f), ImVec2(W, H), clear, clear, dark, dark);
   dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(W * 0.18f, H), dark, clear, clear, dark);
@@ -194,11 +194,7 @@ void Draw(ImDrawList* dl, float t) {
   if (pa <= 0.f) return;
   const float px0 = gw * 0.04f, px1 = gw * 0.96f, py1 = 480.f * 0.94f + rise, py0 = py1 - 92.f;
   const int A = static_cast<int>(255.f * pa);
-  dl->AddRectFilledMultiColor(At(px0, py0), At(px0 + (px1 - px0) * 0.7f, py1), IM_COL32(20, 8, 45, 209 * A / 255), IM_COL32(20, 8, 45, 140 * A / 255),
-                              IM_COL32(20, 8, 45, 140 * A / 255), IM_COL32(20, 8, 45, 209 * A / 255));
-  dl->AddRectFilledMultiColor(At(px0 + (px1 - px0) * 0.7f, py0), At(px1, py1), IM_COL32(20, 8, 45, 140 * A / 255), IM_COL32(20, 8, 45, 0),
-                              IM_COL32(20, 8, 45, 0), IM_COL32(20, 8, 45, 140 * A / 255));
-  dl->AddRectFilled(At(px0, py0), At(px0 + 3.f, py1), IM_COL32(0x7B, 0x3C, 0xFF, A));
+  xd::theme::Paint(dl, xd::theme::Part::Panel, At(px0, py0), At(px1, py1), false, static_cast<uint8_t>(A));
   float x = px0 + 18.f;
   const float cy = (py0 + py1) / 2.f;
   kit::Ring(dl, sw, x + 30.f, cy, 30.f);
@@ -213,7 +209,7 @@ void Draw(ImDrawList* dl, float t) {
   x += 72.f;
   const int dots = static_cast<int>(std::fmod(t, 1.5f) / 0.375f);
   const float room = px1 - x - 10.f;
-  const uint8_t ink[4] = {0xF3, 0xEE, 0xFF, static_cast<uint8_t>(A)}, inkDim[4] = {0xB9, 0xAC, 0xD9, static_cast<uint8_t>(A)};
+  const uint8_t ink[4] = {0xF0, 0xF0, 0xF0, static_cast<uint8_t>(A)}, inkDim[4] = {0xC0, 0xC0, 0xC8, static_cast<uint8_t>(A)};
   kit::Text(dl, sw, x, py0 + 12.f, I.title + std::string(static_cast<size_t>(dots), '.'), ink, 1.f, room, 1);
   if (!I.sub.empty()) kit::Text(dl, sw, x, py0 + 38.f, I.sub, inkDim, 0.72f, room);
   float chx = x;

@@ -1,3 +1,4 @@
+#include <xd_ui_theme.h>
 #include "i18n.h"
 #include <port_photo.h>
 #include <port_freeze.h>
@@ -352,6 +353,7 @@ void DrawFrame(bool gameCamera) {
 }
 
 void DrawOverlay() {
+  const xd::theme::Scope theme;
   if (!sOverlay || ImGui::GetCurrentContext() == nullptr) return;
   ImGui::SetNextWindowPos(ImVec2(16, 16), ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowBgAlpha(0.8f);

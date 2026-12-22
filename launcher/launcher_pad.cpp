@@ -22,8 +22,8 @@ ImVec4 Hex(uint32_t rgb, float a = 1.0f) {
 }
 ImU32 Col(uint32_t rgb, float a = 1.0f) { return ImGui::GetColorU32(Hex(rgb, a)); }
 
-constexpr uint32_t kText = 0xEFEAFA, kDim = 0xACA4C4, kFaint = 0x7B7296, kAccent = 0x9B6BFF, kAccentHover = 0xB089FF;
-constexpr uint32_t kPanel = 0x1A1329, kPanelHigh = 0x231A37, kLine = 0x302549;
+constexpr uint32_t kText = 0xF0F0F0, kDim = 0xC0C0C8, kFaint = 0x888890, kAccent = 0xA82430, kAccentHover = 0xD84850;
+constexpr uint32_t kPanel = 0x141416, kPanelHigh = 0x242426, kLine = 0x808084;
 
 std::string Utf8(const fs::path& p) {
   const std::u8string u8 = p.u8string();
@@ -189,8 +189,8 @@ float DrawButton(ImDrawList* dl, float left, float y, float size, Btn b, ec::Dev
       static const uint32_t colour[] = {0x6C9BE8, 0xE8707A, 0xD890C0, 0x5CC8A0};
       const int which = b == Btn::Confirm ? 0 : b == Btn::Cancel ? 1 : b == Btn::X ? 2 : 3;
       const ImU32 k = Col(colour[which]);
-      dl->AddCircleFilled(c, r, Col(0x2B2640), 24);
-      dl->AddCircle(c, r, Col(0x4A4266), 24, 1.2f);
+      dl->AddCircleFilled(c, r, Col(0x303034), 24);
+      dl->AddCircle(c, r, Col(0x808084), 24, 1.2f);
       const float s = r * 0.48f, t = std::max(1.5f, size * 0.07f);
       switch (which) {
       case 0:
@@ -210,8 +210,8 @@ float DrawButton(ImDrawList* dl, float left, float y, float size, Btn b, ec::Dev
     static const uint32_t xc[] = {0x62C46A, 0xE5605A, 0x5B8DEF, 0xF2C14E};
     const int which = b == Btn::Confirm ? 0 : b == Btn::Cancel ? 1 : b == Btn::X ? 2 : 3;
     const std::string name = ButtonName(b, device);
-    dl->AddCircleFilled(c, r, xbox ? Col(0x241E33) : Col(0x3A3550), 24);
-    dl->AddCircle(c, r, xbox ? Col(xc[which], 0.9f) : Col(0x6A6288), 24, 1.6f);
+    dl->AddCircleFilled(c, r, xbox ? Col(0x202022) : Col(0x343438), 24);
+    dl->AddCircle(c, r, xbox ? Col(xc[which], 0.9f) : Col(0xC0C0C8), 24, 1.6f);
     const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0, name.c_str());
     dl->AddText(font, fs, ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f), xbox ? Col(xc[which]) : Col(kText),
                 name.c_str());
@@ -221,7 +221,7 @@ float DrawButton(ImDrawList* dl, float left, float y, float size, Btn b, ec::Dev
     if (dl != nullptr) {
       const ImVec2 c(left + r, y);
       const float a = r * 0.86f, w = r * 0.62f;
-      const ImU32 k = Col(0xD9D2EC);
+      const ImU32 k = Col(0xF0F0F0);
       dl->AddRectFilled(ImVec2(c.x - a, c.y - w * 0.5f), ImVec2(c.x + a, c.y + w * 0.5f), k, 2.0f);
       dl->AddRectFilled(ImVec2(c.x - w * 0.5f, c.y - a), ImVec2(c.x + w * 0.5f, c.y + a), k, 2.0f);
     }
@@ -232,8 +232,8 @@ float DrawButton(ImDrawList* dl, float left, float y, float size, Btn b, ec::Dev
   const float w = std::max(size, ts.x + size * 0.55f);
   if (dl != nullptr) {
     const ImVec2 a(left, y - r), e(left + w, y + r);
-    dl->AddRectFilled(a, e, Col(0x2B2640), r * 0.55f);
-    dl->AddRect(a, e, Col(0x6A6288), r * 0.55f, 0, 1.4f);
+    dl->AddRectFilled(a, e, Col(0x303034), r * 0.55f);
+    dl->AddRect(a, e, Col(0xC0C0C8), r * 0.55f, 0, 1.4f);
     dl->AddText(font, fs, ImVec2(left + (w - ts.x) * 0.5f, y - ts.y * 0.5f), Col(kText), name.c_str());
   }
   return w;
@@ -507,8 +507,8 @@ void Keyboard::Draw(float scale, ImFont* font, ImFont* small, ec::Device device)
   const float x0 = vp->WorkPos.x + (vp->WorkSize.x - panelW) * 0.5f;
   const float y0 = vp->WorkPos.y + vp->WorkSize.y - panelH - 14 * scale;
   dl->AddRectFilled(ImVec2(vp->WorkPos.x, y0 - 12 * scale), ImVec2(vp->WorkPos.x + vp->WorkSize.x, vp->WorkPos.y + vp->WorkSize.y),
-                    Col(0x06030C, 0.45f));
-  dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + panelW, y0 + panelH), Col(0x1E1631), 14 * scale);
+                    Col(0x000000, 0.45f));
+  dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + panelW, y0 + panelH), Col(0x141416), 14 * scale);
   dl->AddRect(ImVec2(x0, y0), ImVec2(x0 + panelW, y0 + panelH), Col(kAccent, 0.7f), 14 * scale, 0, 1.5f * scale);
   std::string text;
   int caret = 0;
@@ -525,7 +525,7 @@ void Keyboard::Draw(float scale, ImFont* font, ImFont* small, ec::Device device)
     }
   }
   const ImVec2 pa(x0 + pad, y0 + pad * 0.6f), pe(x0 + panelW - pad, y0 + pad * 0.6f + previewH - 6 * scale);
-  dl->AddRectFilled(pa, pe, Col(0x110B1C), 8 * scale);
+  dl->AddRectFilled(pa, pe, Col(0x080808), 8 * scale);
   const std::string shown = text.substr(0, static_cast<size_t>(caret));
   const std::string after = text.substr(static_cast<size_t>(caret));
   const float tx = pa.x + 12 * scale;
@@ -556,7 +556,7 @@ void Keyboard::Draw(float scale, ImFont* font, ImFont* small, ec::Device device)
       const bool sel = static_cast<int>(r) == row_ && static_cast<int>(c) == col_;
       const bool lit = (k.kind == Key::Kind::Shift && shift_) || (k.kind == Key::Kind::Symbols && symbols_);
       const bool done = k.kind == Key::Kind::Done;
-      ImU32 fill = sel ? Col(kAccent) : done ? Col(0x3D2C70) : lit ? Col(0x4A3A75) : Col(0x2F2549);
+      ImU32 fill = sel ? Col(kAccent) : done ? Col(0x681018) : lit ? Col(0x78141C) : Col(0x202022);
       dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + keyH), fill, 8 * scale);
       if (sel) {
         dl->AddRect(ImVec2(x - 2 * scale, y - 2 * scale), ImVec2(x + w + 2 * scale, y + keyH + 2 * scale), Col(0xFFFFFF, 0.9f), 9 * scale, 0, 2 * scale);
@@ -975,7 +975,7 @@ void FileBrowser::Draw(float scale, ImFont* heading, ImFont* small, const Input&
       dl->AddRectFilled(ImVec2(ix, iy - 7 * scale), ImVec2(ix + 8 * scale, iy - 3 * scale), Col(kAccentHover), 2 * scale);
       dl->AddRectFilled(ImVec2(ix, iy - 5 * scale), ImVec2(ix + 20 * scale, iy + 8 * scale), Col(kAccent), 3 * scale);
     } else {
-      dl->AddRectFilled(ImVec2(ix + 3 * scale, iy - 8 * scale), ImVec2(ix + 17 * scale, iy + 8 * scale), Col(0x4A4266), 2 * scale);
+      dl->AddRectFilled(ImVec2(ix + 3 * scale, iy - 8 * scale), ImVec2(ix + 17 * scale, iy + 8 * scale), Col(0x808084), 2 * scale);
       dl->AddRect(ImVec2(ix + 3 * scale, iy - 8 * scale), ImVec2(ix + 17 * scale, iy + 8 * scale), Col(kDim, 0.8f), 2 * scale);
     }
     dl->AddText(ImVec2(p.x + 36 * scale, p.y + (h - ImGui::GetFontSize()) * 0.5f), Col(up ? kDim : kText), name.c_str());

@@ -19,8 +19,10 @@
 
 namespace {
 
-const char* const kDir = "/data/data/net.pokemonxdpc.port/files/";
-std::string File(const char* name) { return std::string(kDir) + name; }
+std::string File(const char* name) {
+  const char* internal = SDL_GetAndroidInternalStoragePath();
+  return internal != nullptr ? std::string(internal) + "/" + name : std::string();
+}
 
 jobject CallApp(const char* className, const char* method, const char* signature, bool needsActivity, const std::string& s1, const std::string& s2, int n, bool* ok) {
   *ok = false;

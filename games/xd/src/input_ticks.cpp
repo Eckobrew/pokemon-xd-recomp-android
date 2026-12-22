@@ -34,6 +34,12 @@ extern "C" {
 bool PortXD_PortWinSandbox(void);
 uint32_t PortXD_WinButtons(int32_t pad);
 uint32_t PortXD_WinChanged(int32_t pad);
+void PortXD_TouchApplyWindowKeys(void* keyInfoPtr);
+void PortXD_TouchApplyMetaKeys(void* keyInfoOut, int32_t port);
+uint32_t PortXD_TouchGsButtons(void);
+uint32_t PortXD_TouchGsChanged(void);
+uint32_t PortXD_TouchGsRepeat(void);
+bool PortXD_IsMessageWaiting(void);
 struct PortAnchorEvent {
   uint32_t kind, id;
 };
@@ -393,17 +399,17 @@ u32 PortTick_msgctrlKeyWait(void* ctrl) {
 u32 PortTick_GSinputButtonsPressed(s32 pad) {
   if (PortXD_PortWinSandbox()) return PortXD_WinButtons(pad);
   NoteRead(_ReturnAddress());
-  return GSinputButtonsPressed(pad);
+  return GSinputButtonsPressed(pad) | (pad == 1 ? PortXD_TouchGsButtons() : 0u);
 }
 u32 PortTick_GSinputButtonsChanged(s32 pad) {
   if (PortXD_PortWinSandbox()) return PortXD_WinChanged(pad);
   NoteRead(_ReturnAddress());
-  return GSinputButtonsChanged(pad);
+  return GSinputButtonsChanged(pad) | (pad == 1 ? PortXD_TouchGsChanged() : 0u);
 }
 u32 PortTick_GSinputButtonsRepeat(s32 pad) {
   if (PortXD_PortWinSandbox()) return PortXD_WinChanged(pad) & PortXD_WinButtons(pad);
   NoteRead(_ReturnAddress());
-  return GSinputButtonsRepeat(pad);
+  return GSinputButtonsRepeat(pad) | (pad == 1 ? PortXD_TouchGsRepeat() : 0u);
 }
 u32 PortTick_GSinputGetLeftStickXData(s32 pad, s32 mode) {
   NoteRead(_ReturnAddress());
@@ -423,7 +429,9 @@ u32 PortTick_GSinputGetRightStickYData(s32 pad, s32 mode) {
 }
 void* PortTick_windowGetKeyInfo(void) {
   NoteRead(_ReturnAddress());
-  return windowGetKeyInfo();
+  void* k = windowGetKeyInfo();
+  if (!PortXD_PortWinSandbox()) PortXD_TouchApplyWindowKeys(k);
+  return k;
 }
 void menuDaemon(void);
 void* PortTick_menu_windowGetKeyInfo(void) {
@@ -452,7 +460,9 @@ void* PortTick_menu_windowGetKeyInfo(void) {
   const bool daemon = _Unwind_FindEnclosingFunction(static_cast<char*>(caller) - 1) == reinterpret_cast<void*>(&menuDaemon);
 #endif
   if (!daemon) NoteRead(caller);
-  return windowGetKeyInfo();
+  void* k = windowGetKeyInfo();
+  if (!PortXD_PortWinSandbox()) PortXD_TouchApplyWindowKeys(k);
+  return k;
 }
 void* PortTick_windowGetKeyInfo2(void) {
   NoteRead(_ReturnAddress());
@@ -460,14 +470,17 @@ void* PortTick_windowGetKeyInfo2(void) {
 }
 u32 PortTick_windowGetKeyRepeat(void) {
   NoteRead(_ReturnAddress());
+  if (!PortXD_PortWinSandbox()) PortXD_TouchApplyWindowKeys(windowGetKeyInfo());
   return windowGetKeyRepeat();
 }
 u32 PortTick_windowGetKeyOn(void) {
   NoteRead(_ReturnAddress());
+  if (!PortXD_PortWinSandbox()) PortXD_TouchApplyWindowKeys(windowGetKeyInfo());
   return windowGetKeyOn();
 }
 u32 PortTick_windowGetKeyTrg(void) {
   NoteRead(_ReturnAddress());
+  if (!PortXD_PortWinSandbox()) PortXD_TouchApplyWindowKeys(windowGetKeyInfo());
   return windowGetKeyTrg();
 }
 void* PortTick_windowGetPortKeyInfo(u8 ports) {
@@ -481,6 +494,11 @@ void* PortTick_windowGetPortKeyInfo2(u8 ports) {
 void PortTick_menuGetKeyInfo(void* out, s32 port) {
   NoteRead(_ReturnAddress());
   menuGetKeyInfo(out, port);
+  if (!PortXD_PortWinSandbox()) PortXD_TouchApplyMetaKeys(out, port);
+}
+
+bool PortXD_IsMessageWaiting(void) {
+  return sMessageWaiting || sSeen.message;
 }
 
 }

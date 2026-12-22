@@ -20,7 +20,7 @@ elseif (ANDROID)
 else ()
   target_sources(launcher_ui PRIVATE launcher_sys_posix.cpp)
 endif ()
-target_include_directories(launcher_ui PUBLIC include)
+target_include_directories(launcher_ui PUBLIC include PRIVATE ${PROJECT_SOURCE_DIR}/platform/video/include)
 target_link_libraries(launcher_ui PUBLIC engine_hdmaker engine_presence engine_settings engine_controls engine_settings_ui engine_mods engine_update engine_modupdate engine_modbrowse
   engine_memcard # the Save page's backups (save_backups.h)
   engine_save_slots # the Save page's "Saves" list (save_slots.h)

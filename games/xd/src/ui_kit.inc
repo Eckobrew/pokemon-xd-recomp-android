@@ -117,6 +117,12 @@ bool Spr(ImDrawList* dl, const Screen& sc, uint32_t tex, int u, int v, int w, in
 }
 
 void Backdrop(ImDrawList* dl, const Screen& sc) {
+  if (!sPageFromTitle) {
+    // In-game SETTINGS sits over the dimmed game; the title settings keep
+    // their original red options backdrop.
+    FillWindow(dl, IM_COL32(0, 0, 0, 128));
+    return;
+  }
   FillWindow(dl, IM_COL32(0, 0, 0, 255));
   float l, r;
   WideSpan(sc, l, r);
@@ -160,7 +166,8 @@ void OptionsScreen(ImDrawList* dl, const Screen& sc) {
 void Header(ImDrawList* dl, const Screen& sc, const std::string& title, const std::string& right = "") {
   const auto* item = static_cast<const MenuItemView*>(menuItemBiosGetPtr(kOptMenu, static_cast<u32>(kOptHeader)));
   const float y = item != nullptr && ItemPicture(kOptMenu, kOptHeader).ok ? static_cast<float>(item->y) : 30.f;
-  Band(dl, sc, y);
+  if (sPageFromTitle) Band(dl, sc, y);
+  else xd::theme::Paint(dl, xd::theme::Part::Title, sc.At(28.f, y), sc.At(612.f, y + 36.f));
   float ty;
   {
     const UseFont f(1);
@@ -175,10 +182,7 @@ void Header(ImDrawList* dl, const Screen& sc, const std::string& title, const st
 
 constexpr float kInset = 22.f;
 void Window(ImDrawList* dl, const Screen& sc, float x0, float y0, float x1, float y1, bool accent = false, uint8_t alpha = 255) {
-  if (!Nine(dl, sc, kOptMenu, kOptDescFirst, kOptDescLast, x0, y0, x1, y1, alpha)) {
-    dl->AddRectFilled(sc.At(x0, y0), sc.At(x1, y1), IM_COL32(0x80, 0x80, 0x84, alpha), 10.f * sc.s);
-    dl->AddRectFilled(sc.At(x0 + 5.f, y0 + 5.f), sc.At(x1 - 5.f, y1 - 5.f), IM_COL32(0x14, 0x14, 0x16, alpha), 7.f * sc.s);
-  }
+  xd::theme::Paint(dl, xd::theme::Part::Panel, sc.At(x0, y0), sc.At(x1, y1), false, alpha);
   if (accent) {
     const float a = 0.55f + 0.45f * (0.5f + 0.5f * std::sin(Time() * 3.f));
     dl->AddRect(sc.At(x0 + 7.f, y0 + 7.f), sc.At(x1 - 7.f, y1 - 7.f), IM_COL32(0xFF, 0xD8, 0x68, static_cast<int>(200.f * a)), 6.f * sc.s, 0,
@@ -205,15 +209,8 @@ void Cursor(ImDrawList* dl, const Screen& sc, float cx, float cy, float size = 1
 }
 
 void RowSel(ImDrawList* dl, const Screen& sc, float x0, float x1, float y, float h, bool cursor = true) {
-  if (ItemPicture(kOptMenu, kOptRowBar).ok) {
-    DrawItem(dl, sc, kOptRowBar, x0, y, x1 - x0, h);
-  } else {
-    dl->AddRectFilledMultiColor(sc.At(x0, y), sc.At(x1, y + h), IM_COL32(150, 20, 24, 230), IM_COL32(90, 10, 14, 200),
-                                IM_COL32(90, 10, 14, 200), IM_COL32(150, 20, 24, 230));
-  }
-  dl->AddLine(sc.At(x0, y), sc.At(x1, y), IM_COL32(0xFF, 0x80, 0x80, 140), 1.f * sc.s);
-  dl->AddLine(sc.At(x0, y + h), sc.At(x1, y + h), IM_COL32(0xFF, 0x80, 0x80, 140), 1.f * sc.s);
-  if (cursor) Cursor(dl, sc, x0 + 12.f, y + h / 2.f);
+  xd::theme::Paint(dl, xd::theme::Part::Selection, sc.At(x0, y), sc.At(x1, y + h));
+  if (cursor && xd::theme::artwork == nullptr) Cursor(dl, sc, x0 + 12.f, y + h / 2.f);
 }
 
 void Row(ImDrawList* dl, const Screen& sc, float x0, float x1, float y, float h, const std::string& label, bool sel,
@@ -403,11 +400,11 @@ void PictureBox(ImDrawList* dl, const Screen& sc, float x, float y, float w, flo
   if (sel) dl->AddRect(sc.At(x - 1.f, y - 1.f), sc.At(x + w + 1.f, y + h + 1.f), IM_COL32(0xFF, 0xD8, 0x68, Pulse()), 2.f * sc.s, 0, 2.f * sc.s);
 }
 void Face(ImDrawList* dl, const Screen& sc, float cx, float cy, float r, ImTextureID tex) {
-  for (int i = 4; i >= 1; i--) dl->AddCircleFilled(sc.At(cx, cy), (r + 2.f * static_cast<float>(i)) * sc.s, IM_COL32(0x7B, 0x3C, 0xFF, 28), 40);
-  dl->AddCircleFilled(sc.At(cx, cy), r * sc.s, IM_COL32(0x8C, 0x7C, 0xB8, 255), 40);
-  dl->AddCircleFilled(sc.At(cx - r * 0.2f, cy - r * 0.25f), r * 0.7f * sc.s, IM_COL32(0xC4, 0xB8, 0xE6, 120), 40);
+  for (int i = 4; i >= 1; i--) dl->AddCircleFilled(sc.At(cx, cy), (r + 2.f * static_cast<float>(i)) * sc.s, IM_COL32(0x96, 0x14, 0x18, 28), 40);
+  dl->AddCircleFilled(sc.At(cx, cy), r * sc.s, IM_COL32(0x80, 0x80, 0x84, 255), 40);
+  dl->AddCircleFilled(sc.At(cx - r * 0.2f, cy - r * 0.25f), r * 0.7f * sc.s, IM_COL32(0xC0, 0xC0, 0xC8, 120), 40);
   if (tex) dl->AddImageRounded(tex, sc.At(cx - r, cy - r), sc.At(cx + r, cy + r), ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, r * sc.s);
-  dl->AddCircle(sc.At(cx, cy), r * sc.s, IM_COL32(0x7B, 0x3C, 0xFF, 255), 40, 2.f * sc.s);
+  dl->AddCircle(sc.At(cx, cy), r * sc.s, IM_COL32(0x96, 0x14, 0x18, 255), 40, 2.f * sc.s);
 }
 
 void Ring(ImDrawList* dl, const Screen& sc, float cx, float cy, float r) {
@@ -419,26 +416,26 @@ void Ring(ImDrawList* dl, const Screen& sc, float cx, float cy, float r) {
       if (f < 0.45f) continue;
       const float a0 = turn + f * 6.2831853f, a1 = turn + (f + 1.f / kSeg) * 6.2831853f;
       const float k = (f - 0.45f) / 0.55f;
-      const int rr = static_cast<int>(0x7B + (0xE6 - 0x7B) * k * k), gg = static_cast<int>(0x3C + (0xD6 - 0x3C) * k * k);
+      const int rr = static_cast<int>(0x96 + (0xFF - 0x96) * k * k), gg = static_cast<int>(0x14 + (0x98 - 0x14) * k * k);
       dl->AddLine(sc.At(cx + radius * std::cos(a0), cy + radius * std::sin(a0)), sc.At(cx + radius * std::cos(a1), cy + radius * std::sin(a1)),
-                  IM_COL32(rr, gg, 0xFF, static_cast<int>(255.f * alpha * k)), width * sc.s);
+                  IM_COL32(rr, gg, gg, static_cast<int>(255.f * alpha * k)), width * sc.s);
     }
   };
-  for (int i = 3; i >= 1; i--) dl->AddCircle(sc.At(cx, cy), r * sc.s, IM_COL32(0x7B, 0x3C, 0xFF, 22), 48, (2.f + 3.f * i) * sc.s);
+  for (int i = 3; i >= 1; i--) dl->AddCircle(sc.At(cx, cy), r * sc.s, IM_COL32(0x96, 0x14, 0x18, 22), 48, (2.f + 3.f * i) * sc.s);
   arc(r, t * 6.2831853f / 1.1f, 4.f, 1.f);
   arc(r * 0.62f, -t * 6.2831853f / 2.4f, 2.5f, 0.6f);
   const float p = 0.85f + 0.2f * (0.5f + 0.5f * std::sin(t * 6.2831853f / 1.4f));
   const float cr = r * 0.28f * p;
-  dl->AddCircleFilled(sc.At(cx, cy), cr * 1.6f * sc.s, IM_COL32(0x7B, 0x3C, 0xFF, 50), 32);
-  dl->AddCircleFilled(sc.At(cx, cy), cr * sc.s, IM_COL32(0x3A, 0x15, 0x80, 255), 32);
-  dl->AddCircleFilled(sc.At(cx - cr * 0.25f, cy - cr * 0.25f), cr * 0.65f * sc.s, IM_COL32(0xB4, 0x8C, 0xFF, 255), 32);
+  dl->AddCircleFilled(sc.At(cx, cy), cr * 1.6f * sc.s, IM_COL32(0x96, 0x14, 0x18, 50), 32);
+  dl->AddCircleFilled(sc.At(cx, cy), cr * sc.s, IM_COL32(0x50, 0x10, 0x14, 255), 32);
+  dl->AddCircleFilled(sc.At(cx - cr * 0.25f, cy - cr * 0.25f), cr * 0.65f * sc.s, IM_COL32(0xFF, 0x98, 0x88, 255), 32);
   dl->AddCircleFilled(sc.At(cx - cr * 0.35f, cy - cr * 0.35f), cr * 0.25f * sc.s, IM_COL32(0xFF, 0xFF, 0xFF, 230), 16);
 }
 
 float Chip(ImDrawList* dl, const Screen& sc, float x, float y, const std::string& t, bool gold = false) {
   const float s = 0.62f, w = Width(t, s) + 18.f, h = 20.f;
-  dl->AddRectFilled(sc.At(x, y), sc.At(x + w, y + h), gold ? IM_COL32(0xF2, 0xC1, 0x4E, 50) : IM_COL32(0x7B, 0x3C, 0xFF, 70), h / 2.f * sc.s);
-  dl->AddRect(sc.At(x, y), sc.At(x + w, y + h), gold ? IM_COL32(0xF2, 0xC1, 0x4E, 150) : IM_COL32(0xA0, 0x6E, 0xFF, 140), h / 2.f * sc.s, 0,
+  dl->AddRectFilled(sc.At(x, y), sc.At(x + w, y + h), gold ? IM_COL32(0xF2, 0xC1, 0x4E, 50) : IM_COL32(0x96, 0x14, 0x18, 70), h / 2.f * sc.s);
+  dl->AddRect(sc.At(x, y), sc.At(x + w, y + h), gold ? IM_COL32(0xF2, 0xC1, 0x4E, 150) : IM_COL32(0xC0, 0xC0, 0xC8, 140), h / 2.f * sc.s, 0,
               1.f * sc.s);
   const uint8_t gc[4] = {0xFF, 0xE7, 0xA8, 0xFF}, pc[4] = {0xF3, 0xEE, 0xFF, 0xFF};
   Text(dl, sc, x + 9.f, y + 2.f, t, gold ? gc : pc, s);

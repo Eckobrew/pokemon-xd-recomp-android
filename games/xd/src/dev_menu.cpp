@@ -1,3 +1,4 @@
+#include <xd_ui_theme.h>
 #include "xd_hidden_ability.h"
 #include "xd_gen4_machines.h"
 #include "xd_forms.h"
@@ -1441,6 +1442,7 @@ void ScreensTab() {
 }
 
 void DrawWindow() {
+  const xd::theme::Scope theme;
   ImGui::SetNextWindowPos(ImVec2(20, 20), ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowSize(ImVec2(460, 420), ImGuiCond_FirstUseEver);
   if (!ImGui::Begin("Developer menu (cheats) - F9", &sShown)) {

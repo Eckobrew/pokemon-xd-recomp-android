@@ -141,3 +141,7 @@ extern "C" void PortXD_OrbitCameraSet(bool on, bool snap) {
 extern "C" float PortXD_OrbitCullWide(void) {
   return sWanted.load(std::memory_order_relaxed) || sYaw != 0.f || sPitch != 0.f ? 2.6f : 1.f;
 }
+
+extern "C" bool PortXD_OrbitCameraActive(void) {
+  return sWanted.load(std::memory_order_relaxed);
+}

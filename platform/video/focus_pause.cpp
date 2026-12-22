@@ -1,3 +1,4 @@
+#include <xd_ui_theme.h>
 #include <port_focus_pause.h>
 #include <port_freeze.h>
 #include <port_menu.h>
@@ -72,8 +73,7 @@ bool PageFrame(void*, const PortMenuInput*) {
   const char* text = "Paused: the game carries on when its window is in front again";
   const ImVec2 size = ImGui::CalcTextSize(text);
   const float cx = x + 320.f * s, by = y + 440.f * s;
-  dl->AddRectFilled(ImVec2(cx - size.x / 2 - 12, by - size.y - 8), ImVec2(cx + size.x / 2 + 12, by + 8),
-                    IM_COL32(0, 0, 0, 170), 6.f);
+  xd::theme::Paint(dl, xd::theme::Part::Panel, ImVec2(cx - size.x / 2 - 12, by - size.y - 8), ImVec2(cx + size.x / 2 + 12, by + 8));
   dl->AddText(ImVec2(cx - size.x / 2, by - size.y), IM_COL32(240, 240, 240, 255), text);
   if (sTestLeft == 0) {
     SDL_Delay(30);

@@ -8,6 +8,7 @@ enum GSgfxLayerType {};
 struct GSgfxLayer : public GSgfxLayerData {};
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -718,6 +719,22 @@ extern "C" void PortXD_WideMenuSprite(const void* window, const void* sprite) {
 
 extern "C" int PortXD_WideMenuShiftNow(void) { return sShift; }
 
+extern "C" int PortXD_WideMenuShiftFor(const void* window, const void* sprite) {
+  if (window == nullptr) return 0;
+  int mirDx = 0, mirDy = 0;
+  const bool mirrored = OnlineMirror_WindowShift(window, sprite, &mirDx, &mirDy) != 0;
+  if (!edge_menus_on()) return mirDx;
+  const WindowPlan* wp = plan_of(window);
+  if (wp == nullptr) return mirDx;
+  int shift = wp->shift;
+  if (sprite != nullptr) {
+    bool isCursor = true;
+    for_each_sprite(wp->w->itemSprites, [&](const SpriteWorkLayout* sp) { isCursor = isCursor && sp != sprite; });
+    shift = sprite_shift(*wp, static_cast<const SpriteWorkLayout*>(sprite), isCursor);
+  }
+  return (mirrored ? -shift : shift) + mirDx;
+}
+
 extern "C" void PortXD_WideMenuSpriteDone(void) {
   unstretch();
   if (sExtend != nullptr && sCurWin != nullptr) {
@@ -856,4 +873,39 @@ extern "C" void PortXD_PtWinSpriteDraw(void* window, void* sprite) {
   }
   winSpriteDraw(window, sprite);
   if (on) unstretch();
+}
+
+// Only full-screen movies use layer 2. Movies rendered into textures (such as
+// screens in a room) must retain the game's dimensions and texture-copy bounds.
+#include "movie_fit.h"
+static std::atomic<uint32_t> sLastFullscreenMovieFlip{~0u};
+extern GSgfxLayer* thpLayer;
+extern "C" void GSgfxVideoGetEFBSize(uint16_t*, uint16_t*);
+extern "C" uint16_t THPGXYuv2RgbDraw(uint8_t*, uint8_t*, uint8_t*, int16_t, int16_t, uint16_t, uint16_t, int16_t, int16_t);
+extern "C" uint16_t PortXD_MovieDraw(uint8_t* y, uint8_t* u, uint8_t* v, int16_t x, int16_t top,
+                                     uint16_t texW, uint16_t texH, int16_t polyW, int16_t polyH) {
+  const bool isFullscreenMovie = (thpLayer != nullptr && static_cast<int>(thpLayer->id) == 2);
+  if (isFullscreenMovie) {
+    sLastFullscreenMovieFlip.store(PortVI_GetFlipCount(), std::memory_order_relaxed);
+  }
+  const auto& reg = engine::settings::Global();
+  const size_t setting = reg.Find("video.movie_fit");
+  if (isFullscreenMovie && setting != engine::settings::kNoSetting &&
+      reg.ValueText(setting) == "fit") {
+    uint16_t viewW = 0, viewH = 0;
+    GSgfxVideoGetEFBSize(&viewW, &viewH);
+    const int wideW = std::clamp(static_cast<int>(std::lround(viewW * PortVideo_WideScale())), 1, 32767);
+    const auto rect = xd::movie::Fit(texW, texH, wideW, viewH);
+    if (rect.w > 0 && rect.h > 0) {
+      x = static_cast<int16_t>(rect.x);
+      top = static_cast<int16_t>(rect.y);
+      polyW = static_cast<int16_t>(rect.w);
+      polyH = static_cast<int16_t>(rect.h);
+    }
+  }
+  return THPGXYuv2RgbDraw(y, u, v, x, top, texW, texH, polyW, polyH);
+}
+
+extern "C" uint32_t PortXD_LastMovieDrawFlip(void) {
+  return sLastFullscreenMovieFlip.load(std::memory_order_relaxed);
 }

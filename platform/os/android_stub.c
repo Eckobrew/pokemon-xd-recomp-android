@@ -19,6 +19,11 @@
 #define MAP_FIXED_NOREPLACE 0x100000
 #endif
 
+#ifdef XD_FAITHFUL_ONLY
+#define XD_ANDROID_PACKAGE "com.eckonet.pokemonxd"
+#else
+#define XD_ANDROID_PACKAGE "net.pokemonxdpc.port"
+#endif
 #define TAG "XDstub"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
@@ -175,15 +180,15 @@ __attribute__((constructor(101))) static void reserve_fixed_ranges(void) {
   taken[0] = 0;
   around[0] = 0;
   takeover[0] = 0;
-  if (access("/data/data/net.pokemonxdpc.port/files/xd_test_taken", F_OK) == 0) {
+  if (access("/data/data/" XD_ANDROID_PACKAGE "/files/xd_test_taken", F_OK) == 0) {
     void* t = mmap((void*)0x80400000u, 0x100000, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     if (t != MAP_FAILED) prctl(0x53564d41, 0, (unsigned long)t, 0x100000, (unsigned long)"dalvik-test-region-space");
   }
-  if (access("/data/data/net.pokemonxdpc.port/files/xd_test_los", F_OK) == 0) {
+  if (access("/data/data/" XD_ANDROID_PACKAGE "/files/xd_test_los", F_OK) == 0) {
     void* t = mmap((void*)0x78000000u, 0x20000000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     if (t != MAP_FAILED) {
       memset(t, 1, 0x200000);
-      if (access("/data/data/net.pokemonxdpc.port/files/xd_test_los_full", F_OK) == 0) memset((char*)t + 0x07F00000, 1, 0x100000);
+      if (access("/data/data/" XD_ANDROID_PACKAGE "/files/xd_test_los_full", F_OK) == 0) memset((char*)t + 0x07F00000, 1, 0x100000);
       prctl(0x53564d41, 0, (unsigned long)t, 0x20000000, (unsigned long)"dalvik-free list large object space");
     }
   }

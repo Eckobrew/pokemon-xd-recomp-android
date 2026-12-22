@@ -5,6 +5,11 @@ if (APPLE AND XD_BUILD_AVF_ENCODER)
   enable_language(OBJCXX)
 endif ()
 
+option(XD_FAITHFUL_ONLY "Direct boot with original gameplay and only presentation/device settings" ${ANDROID})
+if (XD_FAITHFUL_ONLY)
+  add_compile_definitions(XD_FAITHFUL_ONLY=1)
+endif ()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 20)
 

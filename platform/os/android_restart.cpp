@@ -18,7 +18,10 @@ extern "C" int PortAndroid_RestartApp(void) {
       text += std::string(name) + "=" + value + "\n";
     }
   }
-  const char* file = "/data/data/net.pokemonxdpc.port/files/xd_restart_env.txt";
+  const char* internal = SDL_GetAndroidInternalStoragePath();
+  if (internal == nullptr) return 0;
+  const std::string restartFile = std::string(internal) + "/xd_restart_env.txt";
+  const char* file = restartFile.c_str();
   std::FILE* f = std::fopen(file, "wb");
   if (f == nullptr) {
     std::fprintf(stderr, "[android restart] cannot write %s\n", file);

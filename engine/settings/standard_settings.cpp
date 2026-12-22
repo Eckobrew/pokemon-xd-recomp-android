@@ -96,6 +96,14 @@ std::vector<Definition> StandardSettings() {
               "Menus at the screen edges). Off: the original 4:3.",
               false, true)
           .Implemented(),
+      D::Enum("video.movie_fit", C::Video, "Video size",
+              "Normal: movies use their original size and position. Fit: scales the entire video to the "
+              "largest size that fits the picture, preserving its shape without cropping. Black bars remain where "
+              "the video and screen have different shapes. Applies to full-screen movies; in-world video screens "
+              "keep their original layout. Applies at once.",
+              {{"normal", "Normal"}, {"fit", "Fit"}}, "fit", "fit")
+          .Preference()
+          .Implemented(),
       D::Enum("video.widescreen_shape", C::Video, "Widescreen shape",
               "The shape of the picture when Widescreen is on: 16:9 (most monitors and TVs), 16:10, 21:9 "
               "(ultrawide) or the window's own shape (resize the window freely).",
@@ -534,6 +542,14 @@ std::vector<Definition> StandardSettings() {
               "gamecube", "auto")
           .Implemented(),
 
+      D::Enum("touch.enabled", C::Controls, "Touch screen",
+              "On: touch controls and touchable menus work normally. Off with controller: disables the touch screen "
+              "while a controller is connected so accidental touches are ignored. Off: ignores all in-game screen "
+              "touches until turned back on from the pause menu.",
+              {{"on", "On"}, {"controller_off", "Off with controller"}, {"off", "Off"}},
+              "on", "on")
+          .Preference()
+          .Implemented(),
       D::Enum("touch.layout", C::Controls, "Touch layout",
               "Where the on-screen buttons sit. Classic pad: the whole GameCube controller over the picture. Side bars: "
               "the picture stays 4:3 and every button sits in the black bars beside it (with Widescreen on they sit over "
@@ -546,6 +562,27 @@ std::vector<Definition> StandardSettings() {
               "Auto: hidden as soon as a controller or a keyboard is used, shown again when you touch the screen. "
               "Always / Never. On a PC they only ever appear once its touch screen (a tablet, the Steam Deck) is touched.",
               {{"auto", "Auto"}, {"always", "Always"}, {"never", "Never"}}, "auto", "auto")
+          .Preference()
+          .Implemented(),
+      D::Bool("touch.smart_hide", C::Controls, "Hide unused buttons",
+              "Hides on-screen controller buttons that do nothing in the current scene (movies, cutscenes, battle "
+              "animations, dialogue and overworld walking).", true, true)
+          .Preference()
+          .Implemented(),
+      D::Enum("touch.direct", C::Controls, "Touch the game's menus",
+              "Touch buttons and choices on the picture itself. Smart: one tap on simple buttons, dialogue and the "
+              "letter grid; two taps on moves, items, party and PC slots so the first tap shows their details. "
+              "Single tap: every tap chooses at once. Two-tap: the first tap moves the cursor, the second chooses.",
+              {{"smart", "Smart"}, {"single", "Single tap"}, {"two_tap", "Two-tap"}, {"off", "Off"}},
+              "smart", "smart")
+          .Preference()
+          .Implemented(),
+      D::Enum("touch.menu_pad", C::Controls, "Buttons during menus",
+              "What the on-screen controller buttons do while a touchable menu is open. Smart: hides buttons replaced "
+              "by direct touch and keeps only special modifier keys faint. Hide: hides all controller buttons in menus. "
+              "Dim: keeps contextual buttons faint beneath direct touch. Keep: full strength, taking touches first.",
+              {{"smart", "Smart"}, {"hide", "Hide"}, {"dim", "Dim"}, {"keep", "Keep"}},
+              "smart", "smart")
           .Preference()
           .Implemented(),
       D::Int("touch.size", C::Controls, "Touch button size", "How big the on-screen buttons are, in percent.", 50, 150,

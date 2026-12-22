@@ -386,6 +386,9 @@ void RandomizerFixAtContinue();
 }
 
 extern "C" void PortXD_PlaythroughBoot(void) {
+#ifdef XD_FAITHFUL_ONLY
+  return; // Use the original New Game, Continue and memory-card flow.
+#endif
   PortXD_SetSaveWrittenHook(PortXD_PlaythroughSaveWritten);
   PortXD_PlaythroughGuardAdvice();
   xd::memo::RegisterSaveExt();

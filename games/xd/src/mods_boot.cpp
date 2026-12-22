@@ -543,6 +543,9 @@ static void LogLowMemory(const char* when) {
 }
 
 extern "C" bool PortXD_LoadMods(void) {
+#ifdef XD_FAITHFUL_ONLY
+  return true; // No asset replacements, scripts, randomizers or added Pokemon.
+#endif
   xd::helditems::AfterLoad({});
   xd::deckhidden::Load({});
   namespace em = engine::mods;

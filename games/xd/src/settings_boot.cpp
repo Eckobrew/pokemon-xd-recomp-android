@@ -1,5 +1,6 @@
 #include "i18n.h"
 #include "xd_settings.h"
+#include "faithful_profile.h"
 #include "xd_user_folder.h"
 
 #include <settings.h>
@@ -40,6 +41,9 @@ extern "C" void PortXD_LoadSettings(void) {
   for (const std::string& line : xd_settings::ApplyEnvironment(registry, [](const char* n) { return std::getenv(n); })) {
     std::fprintf(stderr, "[settings] %s\n", line.c_str());
   }
+#ifdef XD_FAITHFUL_ONLY
+  xd::faithful::Apply(registry);
+#endif
   if (const size_t language = registry.Find("system.language"); language != es::kNoSetting) {
     engine::i18n::SetLanguage(registry.ValueText(language));
   }

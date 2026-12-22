@@ -237,6 +237,12 @@ static bool hash_progress(uint64_t done, uint64_t total, void* user) {
 
 bool PortXD_CheckDisc(const char* discPath) {
   if (discPath == NULL || discPath[0] == '\0') {
+#if defined(__ANDROID__) && defined(XD_FAITHFUL_ONLY)
+    PortMessage_Show(PORT_MESSAGE_INFO, kTitle,
+                     Tr("Choose your own Pokemon XD: Gale of Darkness disc image (USA version) in Android's file picker. "
+                        "If the picker could not open the file, close and reopen the app to choose it again."));
+    return false;
+#endif
 #ifdef __linux__
     PortMessage_Show(PORT_MESSAGE_INFO, kTitle,
                      Tr("To play, the game needs your own copy of the Pokemon XD: Gale of Darkness disc (USA "

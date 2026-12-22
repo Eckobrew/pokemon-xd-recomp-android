@@ -1,0 +1,52 @@
+plugins { id 'com.android.application' }
+
+def repo = rootProject.projectDir.parentFile
+def nativeDir = new File(repo, providers.gradleProperty('nativeBuildDir').getOrElse('build/android-arm64'))
+def nativeProperties = new Properties()
+new File(nativeDir, 'borealis-android.properties').withInputStream { nativeProperties.load(it) }
+def abi = nativeProperties.getProperty('borealis.androidAbi')
+def staged = layout.buildDirectory.dir('generated/jniLibs')
+def ndkRoot = new File(System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT'),
+                   'ndk/' + (System.getenv('ANDROID_NDK_VERSION') ?: '27.2.12479018'))
+def triple = abi == 'arm64-v8a' ? 'aarch64-linux-android' : 'x86_64-linux-android'
+def stageNative = tasks.register('stageNative', Sync) {
+    into staged
+    from(new File(nativeDir, 'games/xd')) { include 'libmain.so', 'libxdgame.so'; into abi }
+    from(new File(ndkRoot, "toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/${triple}/libc++_shared.so")) { into abi }
+    doFirst {
+        ['libmain.so', 'libxdgame.so'].each { name ->
+            if (!new File(nativeDir, 'games/xd/' + name).isFile()) throw new GradleException('Build native target first: missing ' + name)
+        }
+    }
+}
+
+android {
+    namespace 'net.pokemonxdpc.port'
+    compileSdk 35
+    ndkVersion System.getenv('ANDROID_NDK_VERSION') ?: '27.2.12479018'
+    defaultConfig {
+        def isXdTest = project.hasProperty('xdTest')
+        applicationId isXdTest ? 'com.eckonet.pokemonxd.test' : 'com.eckonet.pokemonxd'
+        manifestPlaceholders = [appLabel: isXdTest ? 'XD Test' : 'Pokémon XD']
+        minSdk 28
+        targetSdk 35
+        versionCode 91302
+        versionName '0.9.13-faithful'
+        ndk { abiFilters abi }
+    }
+    sourceSets.main {
+        java.srcDirs += [nativeProperties.getProperty('borealis.sdlJavaDir'),
+                         nativeProperties.getProperty('borealis.auroraJavaDir'),
+                         nativeProperties.getProperty('borealis.javaDir'),
+                         new File(repo, 'platform/os/android')]
+        java.exclude '**/BorealisHttpClient.java', '**/BorealisWebSocketClient.java',
+                     '**/ApkInstaller.java', '**/Convert.java', '**/Draw.java', '**/HttpFetch.java'
+        jniLibs.srcDirs = [staged]
+    }
+    packaging.jniLibs.useLegacyPackaging = true // stub opens libxdgame.so by its extracted path
+    buildTypes.release {
+        minifyEnabled false
+        signingConfig signingConfigs.debug // installable local build; replace for public distribution
+    }
+}
+tasks.named('preBuild').configure { dependsOn(stageNative) }

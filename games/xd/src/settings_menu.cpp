@@ -1,4 +1,6 @@
+#include <xd_ui_theme.h>
 #include "xd_mod_mode.h"
+#include "faithful_profile.h"
 #include "xd_pokedex.h"
 #include "i18n.h"
 #include "xd_font_extra.h"
@@ -57,6 +59,9 @@
 #include "xd_pc_trade.h"
 #include "xd_ui.h"
 #include "ui_kit2.h"
+#include "xd_touch_game.h"
+#include "touch_hit.h"
+#include <port_touch_game.h>
 #include <gs_formats.h>
 #include "xd_auto_save.h"
 #include "script_ext.h"
@@ -67,6 +72,7 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_surface.h>
 #include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_timer.h>
 
 #include <gx_texture_decode.h>
 #include <controls.h>
@@ -231,8 +237,13 @@ constexpr s16 kOptBox = 65, kOptFrame = 66, kOptText = 71, kTitleInfo = 73;
 constexpr s16 kTitleOptions = 3;
 constexpr u32 kOptionsInfoMsg = 0x42E3;
 constexpr int kTitleDx = -166;
+#ifdef XD_FAITHFUL_ONLY
+const char* TitleInfoText() { return Tr("Picture, sound and controls."); }
+const char* TitleExtrasText() { return Tr("SETTINGS"); }
+#else
 const char* TitleInfoText() { return Tr("Online, mods and settings (PC version)."); }
 const char* TitleExtrasText() { return Tr("EXTRAS"); }
+#endif
 constexpr int kModsW = 104, kModsGap = 10;
 const char* ModsText() { return Tr("MODS"); }
 const char* ModsInfoText() { return Tr("Switch the installed mods on or off (PC version)."); }
@@ -1079,6 +1090,7 @@ const Row kRows[] = {
     {"video.resolution_scale", [] { return Tr("Resolution"); }, 1, false, ""},
     {"video.performance", [] { return Tr("Performance mode"); }, 0, false, ""},
     {"video.widescreen", [] { return Tr("Widescreen"); }, 0, false, ""},
+    {"video.movie_fit", [] { return Tr("Video size"); }, 0, false, ""},
     {"video.widescreen_shape", [] { return Tr("Widescreen shape"); }, 0, false, ""},
     {"video.widescreen_edge_menus", [] { return Tr("Menus at the edges"); }, 0, false, ""},
     {"video.fullscreen", [] { return Tr("Full screen"); }, 0, false, ""},
@@ -1109,8 +1121,12 @@ const Row kRows[] = {
     {"audio.cry_volume", [] { return Tr("Cries"); }, 10, false, "%"},
     {"audio.menu_music", [] { return Tr("Music in menus"); }, 0, false, ""},
     {"controls.button_icons", [] { return Tr("Button pictures"); }, 0, false, ""},
+    {"touch.enabled", [] { return Tr("Touch screen"); }, 0, false, ""},
     {"touch.layout", [] { return Tr("Touch layout"); }, 0, false, ""},
     {"touch.show", [] { return Tr("Show buttons"); }, 0, false, ""},
+    {"touch.smart_hide", [] { return Tr("Hide unused buttons"); }, 0, false, ""},
+    {"touch.direct", [] { return Tr("Touch menus"); }, 0, false, ""},
+    {"touch.menu_pad", [] { return Tr("Buttons in menus"); }, 0, false, ""},
     {"touch.size", [] { return Tr("Button size"); }, 10, false, "%"},
     {"touch.opacity", [] { return Tr("See-through"); }, 10, false, "%"},
     {"touch.haptics", [] { return Tr("Vibrate on press"); }, 0, false, ""},
@@ -1334,6 +1350,9 @@ bool LanguagePending() {
 extern "C" bool PortTouchPad_InUse(void);
 bool RowShown(const Row& r) {
   if (r.id == nullptr) return true;
+#ifdef XD_FAITHFUL_ONLY
+  if (!xd::faithful::Allowed(r.id)) return false;
+#endif
   if (IsTimerRow(r)) return true;
   if (IsModsRow(r)) return !sPageFromTitle && xd::scriptext::HasMenuEntries();
   if (IsLooksRow(r)) return !sPageFromTitle && xd::pt::LooksChangeAvailable(nullptr);
@@ -1358,7 +1377,11 @@ bool RowShown(const Row& r) {
   const size_t i = reg.Find(r.id);
   if (i == es::kNoSetting || !reg.Get(i).implemented) return false;
   if (std::strcmp(r.id, xd::battle_models::kSetting) == 0 && !PortXD_BattleModelsFound()) return false;
+#ifdef XD_FAITHFUL_ONLY
+  return true;
+#else
   return !r.enhancedOnly || reg.CurrentPreset() != es::Preset::Original;
+#endif
 }
 
 std::string ShortOf(const char* english);
@@ -1562,11 +1585,14 @@ void PageOpen(void*) {
   sPage.titleTimer = 0.f;
   sPage.lastRefresh = {};
   if (sModsOnly) OpenModsList();
+  PortXD_TouchSetSettingsActive(3);
+  PortXD_TouchSetSettingsCancellable(true);
 }
 
 namespace ng { bool OpenPlaythroughLooks(); }
 bool sLooksAfter = false;
 void PageClose(void*) {
+  PortXD_TouchSetSettingsActive(0);
   if (sLooksAfter) {
     sLooksAfter = false;
     std::fprintf(stderr, "[settings menu] Looks: the playthrough's looks page opens%s\n", ng::OpenPlaythroughLooks() ? "" : " (refused)");
@@ -1875,6 +1901,7 @@ void DrawFitText(ImDrawList* dl, const Screen& sc, float x, float y, float room,
 }
 
 #include "ui_kit.inc"
+#include "settings_theme.inc"
 
 void DrawScreenRow(ImDrawList* dl, const Screen& sc, float mid, const char* label, bool sel, uint8_t pulse, int set, const std::string& left,
                    const std::string& right, const std::string& value, const std::string& shortValue) {
@@ -2171,6 +2198,211 @@ bool ModsListFrame(const PortMenuInput* in) {
 }
 
 bool PageFrame(void*, const PortMenuInput* in) {
+  PortMenuInput touchedIn = in != nullptr ? *in : PortMenuInput{};
+  const bool screen = (sPageFromTitle || sLookScreen) && ItemPicture(kOptMenu, kOptPanel).ok;
+  const bool bagLook = !sPageFromTitle && !sLookScreen && xd::kit2::Texture(bag::kSheet).ok;
+  {
+    static xd::touch::GestureTracker sFbGesture;
+    if (sPage.age == 0.f && (screen || bagLook)) {
+      secs::Reset();
+    }
+    int evType = 0;
+    int64_t evId = 0;
+    float gx = 0.f, gy = 0.f;
+    bool evCancel = false;
+    auto pulse = [&](uint16_t b) {
+      touchedIn.pressed |= b;
+      touchedIn.repeat |= b;
+    };
+    while (PortXD_TouchPollSettingsEvent(&evType, &evId, &gx, &gy, &evCancel)) {
+      const uint64_t nowMs = SDL_GetTicks();
+      if (evType == 4) {
+        pulse(PAD_BUTTON_B);
+        continue;
+      }
+      if (cw::Active()) {
+        if (evType == 1) {
+          pulse(PAD_BUTTON_A);
+          PortTouchPad_ShowRipple(gx, gy, true);
+          PortTouchPad_Buzz();
+        }
+        continue;
+      }
+      if (bagLook && bag::sMods.up) {
+        if (xd::scriptext::EntryPageUp()) continue;
+        const int mc = static_cast<int>(xd::scriptext::MenuEntryCount());
+        if (evType == 1) sFbGesture.OnDown(evId, gx, gy, nowMs, false, true, false);
+        else if (evType == 2) {
+          const auto mv = sFbGesture.OnMove(evId, gx, gy, nowMs);
+          if (mv.scrollStepsY != 0) pulse(mv.scrollStepsY > 0 ? PAD_BUTTON_DOWN : PAD_BUTTON_UP);
+        } else if (evType == 3) {
+          const auto up = sFbGesture.OnUp(evId, gx, gy, nowMs, evCancel);
+          if (!up.isTap) continue;
+          if (up.tapX >= 24.f && up.tapX <= 348.f && up.tapY >= bag::kRowTop &&
+              up.tapY < bag::kRowTop + bag::kPitch * bag::kRowsShown && mc > 0) {
+            const int k = std::clamp(static_cast<int>((up.tapY - bag::kRowTop) / bag::kPitch), 0, static_cast<int>(bag::kRowsShown) - 1);
+            const int at = bag::sMods.first + k;
+            if (at >= 0 && at < mc) {
+              const bool wasSel = (at == bag::sMods.cursor);
+              if (wasSel) pulse(PAD_BUTTON_A);
+              else bag::sMods.cursor = at;
+              PortTouchPad_ShowRipple(up.tapX, up.tapY, wasSel);
+              PortTouchPad_Buzz();
+            }
+          } else if (up.tapX < 10.f || up.tapX > 362.f || up.tapY < 24.f || up.tapY > 452.f) {
+            pulse(PAD_BUTTON_B);
+          }
+        }
+        continue;
+      }
+      if (evType == 1) {
+        sFbGesture.OnDown(evId, gx, gy, nowMs, false, true, screen || bagLook);
+      } else if (evType == 2) {
+        const auto mv = sFbGesture.OnMove(evId, gx, gy, nowMs);
+        if (mv.scrollStepsY != 0) pulse(mv.scrollStepsY > 0 ? PAD_BUTTON_DOWN : PAD_BUTTON_UP);
+        if (mv.swipeDirX != 0 && (screen || bagLook)) pulse(mv.swipeDirX > 0 ? PAD_TRIGGER_R : PAD_TRIGGER_L);
+      } else if (evType == 3) {
+        const auto up = sFbGesture.OnUp(evId, gx, gy, nowMs, evCancel);
+        if (!up.isTap) continue;
+        const float tx = up.tapX, ty = up.tapY;
+        if (bagLook) {
+          secs::Collect();
+          // Section tabs (91 + 40*i, y=80, w=31, h=31)
+          if (ty >= 68.f && ty <= 120.f && tx >= 82.f && tx <= 292.f) {
+            for (int i = 0; i < secs::kSections; i++) {
+              const float x0 = 91.f + 40.f * static_cast<float>(i);
+              if (tx >= x0 - 5.f && tx <= x0 + 36.f && !secs::sSec[static_cast<size_t>(i)].empty()) {
+                secs::sB.section = i;
+                secs::sB.first = 0;
+                secs::sB.descAge = 0.f;
+                secs::sB.row = secs::sSec[static_cast<size_t>(i)].front();
+                for (size_t k = 0; k < sPage.rows.size(); k++) {
+                  if (sPage.rows[k] == secs::sB.row) sPage.cursor = static_cast<int>(k);
+                }
+                PortTouchPad_ShowRipple(tx, ty, false);
+                PortTouchPad_Buzz();
+                break;
+              }
+            }
+            continue;
+          }
+          // Plate L/R arrows
+          if (ty >= 36.f && ty <= 74.f) {
+            if (tx >= 24.f && tx <= 74.f) { pulse(PAD_TRIGGER_L); PortTouchPad_ShowRipple(tx, ty, false); PortTouchPad_Buzz(); continue; }
+            if (tx >= 296.f && tx <= 354.f) { pulse(PAD_TRIGGER_R); PortTouchPad_ShowRipple(tx, ty, false); PortTouchPad_Buzz(); continue; }
+          }
+          // Scroll arrows
+          if (tx >= 140.f && tx <= 235.f && ty >= 114.f && ty <= 140.f) { pulse(PAD_BUTTON_UP); continue; }
+          if (tx >= 140.f && tx <= 235.f && ty >= 406.f && ty <= 438.f) { pulse(PAD_BUTTON_DOWN); continue; }
+          // List rows
+          const auto& rows = secs::sSec[static_cast<size_t>(secs::sB.section)];
+          if (tx >= 24.f && tx <= 348.f && ty >= bag::kRowTop && ty < bag::kRowTop + bag::kPitch * bag::kRowsShown) {
+            const int k = std::clamp(static_cast<int>((ty - bag::kRowTop) / bag::kPitch), 0, static_cast<int>(bag::kRowsShown) - 1);
+            const int at = secs::sB.first + k;
+            if (at >= 0 && at < static_cast<int>(rows.size())) {
+              const Row* target = rows[static_cast<size_t>(at)];
+              if (target != secs::sB.row) {
+                secs::sB.row = target;
+                secs::sB.descAge = 0.f;
+                for (size_t ri = 0; ri < sPage.rows.size(); ri++) {
+                  if (sPage.rows[ri] == target) sPage.cursor = static_cast<int>(ri);
+                }
+                PortTouchPad_ShowRipple(tx, ty, false);
+                PortTouchPad_Buzz();
+              } else {
+                const bool arrows = target->id != nullptr && !ValueText(*target).empty() && !IsSpecialRow(*target) && !IsActionRow(target->id);
+                if (arrows && tx >= 310.f) pulse(PAD_BUTTON_RIGHT);
+                else if (arrows && tx >= 210.f) pulse(PAD_BUTTON_LEFT);
+                else pulse(PAD_BUTTON_A);
+                PortTouchPad_ShowRipple(tx, ty, true);
+                PortTouchPad_Buzz();
+              }
+            }
+            continue;
+          }
+          // Tap outside panel & description box closes settings
+          const bool inDesc = (tx >= 362.f && tx <= 632.f && ty >= 338.f && ty <= 444.f);
+          if (!inDesc && (tx < 12.f || tx > 362.f || ty < 22.f || ty > 450.f)) {
+            pulse(PAD_BUTTON_B);
+            PortTouchPad_ShowRipple(tx, ty, false);
+            PortTouchPad_Buzz();
+          }
+        } else if (screen) {
+          secs::Collect();
+          const std::vector<const Row*> vis = secs::TitleRows();
+          const int vn = static_cast<int>(vis.size());
+          // Header L/R
+          if (ty >= 26.f && ty <= 68.f) {
+            if (tx >= 260.f && tx <= 420.f) { pulse(PAD_TRIGGER_L); PortTouchPad_ShowRipple(tx, ty, false); PortTouchPad_Buzz(); continue; }
+            if (tx >= 460.f && tx <= 620.f) { pulse(PAD_TRIGGER_R); PortTouchPad_ShowRipple(tx, ty, false); PortTouchPad_Buzz(); continue; }
+          }
+          // Scroll arrows
+          if (ty >= 60.f && ty <= 88.f && tx >= 260.f && tx <= 380.f) { pulse(PAD_BUTTON_UP); continue; }
+          if (ty >= 314.f && ty <= 346.f && tx >= 260.f && tx <= 380.f) { pulse(PAD_BUTTON_DOWN); continue; }
+          // Rows
+          if (tx >= 20.f && tx <= 620.f && ty >= kScrRowTop && ty < kScrRowTop + kScrPitch * static_cast<float>(kScrRows)) {
+            const int k = std::clamp(static_cast<int>((ty - kScrRowTop) / kScrPitch), 0, kScrRows - 1);
+            const int at = sPage.first + k;
+            if (at >= 0 && at < vn) {
+              const Row* target = vis[static_cast<size_t>(at)];
+              const bool wasSel = (target == secs::sB.row);
+              secs::sB.row = target;
+              if (!wasSel) secs::sB.descAge = 0.f;
+              for (size_t ri = 0; ri < sPage.rows.size(); ri++) {
+                if (sPage.rows[ri] == target) sPage.cursor = static_cast<int>(ri);
+              }
+              bool confirm = true;
+              if (target->id == nullptr) {
+                pulse(PAD_BUTTON_A);
+              } else if (TwoChoices(*target)) {
+                std::string l, r;
+                const int curChoice = ChoiceNames(*target, l, r);
+                if (tx >= 321.f && tx <= 442.f && curChoice != 0) Choose(*target);
+                else if (tx >= 449.f && tx <= 570.f && curChoice != 1) Choose(*target);
+                else if (wasSel && tx < 321.f) pulse(PAD_BUTTON_A);
+                else confirm = false;
+              } else if (wasSel) {
+                if (!IsSpecialRow(*target) && !IsActionRow(target->id)) {
+                  pulse(tx < 445.f ? PAD_BUTTON_LEFT : PAD_BUTTON_RIGHT);
+                } else {
+                  pulse(PAD_BUTTON_A);
+                }
+              } else {
+                confirm = false;
+              }
+              PortTouchPad_ShowRipple(tx, ty, confirm);
+              PortTouchPad_Buzz();
+            }
+          }
+        } else {
+          // Plain fallback list
+          const int rn = static_cast<int>(sPage.rows.size());
+          const float colRight = 404.f, rowW = 340.f, colLeft = colRight - rowW;
+          const float top = 81.f - kRow;
+          const int shownRows = std::min(rn, kVisibleRows);
+          if (tx >= colLeft && tx <= colRight && ty >= top + kRow && ty < top + kRow * (shownRows + 1)) {
+            const int k = std::clamp(static_cast<int>((ty - (top + kRow)) / kRow), 0, shownRows - 1);
+            const int at = sPage.first + k;
+            if (at >= 0 && at < rn) {
+              if (at != sPage.cursor) {
+                sPage.cursor = at;
+                PortTouchPad_ShowRipple(tx, ty, false);
+              } else {
+                const Row& rr = *sPage.rows[static_cast<size_t>(at)];
+                if (rr.id == nullptr || IsSpecialRow(rr) || IsActionRow(rr.id)) pulse(PAD_BUTTON_A);
+                else pulse(tx < colLeft + rowW * 0.62f ? PAD_BUTTON_LEFT : PAD_BUTTON_RIGHT);
+                PortTouchPad_ShowRipple(tx, ty, true);
+              }
+              PortTouchPad_Buzz();
+            }
+          } else if (tx < colLeft - 42.f || tx > colRight + 16.f || ty < top - 16.f || ty > top + kRow * (shownRows + 1) + 22.f) {
+            pulse(PAD_BUTTON_B);
+          }
+        }
+      }
+    }
+  }
+  in = &touchedIn;
   kit::DescInput(in, false);
   const PortMenuInput none{};
   struct CheatWarning {
@@ -2199,8 +2431,6 @@ bool PageFrame(void*, const PortMenuInput* in) {
   if (in->pressed != 0 && std::getenv("XD_SETTINGS_DEBUG") != nullptr) {
     std::fprintf(stderr, "[settings menu] pressed 0x%X held 0x%X cursor %d of %d\n", in->pressed, in->held, sPage.cursor, n);
   }
-  const bool screen = (sPageFromTitle || sLookScreen) && ItemPicture(kOptMenu, kOptPanel).ok;
-  const bool bagLook = !sPageFromTitle && !sLookScreen && xd::kit2::Texture(bag::kSheet).ok;
   if (bagLook && bag::sMods.up) return ModsListFrame(in);
   if (bagLook) {
     if (sPage.age == 0.f) secs::Reset();
@@ -5376,7 +5606,11 @@ void TitleFilter(PADStatus* status, const WinWorkLayout* w, u16 newDirs, u16 new
     return;
   } else if (newButtons & PAD_BUTTON_A) {
     sPageFromTitle = true;
+#ifdef XD_FAITHFUL_ONLY
+    if (real::Open() || PortMenu_Open(&kPage)) PlayMenuSound(w->menuID, kSoundChoose);
+#else
     if (PortMenu_Open(&ex::kPage)) PlayMenuSound(w->menuID, kSoundChoose);
+#endif
   }
   for (int i = 0; i < PAD_MAX_CONTROLLERS; i++) Neutral(status[i]);
 }
@@ -5440,6 +5674,7 @@ void Filter(PADStatus* status) {
     PortXD_ShowRuleMessage(message);
     return;
   }
+#ifndef XD_FAITHFUL_ONLY
   if (IsTitleMenu(w)) xd::pt::NoteTitleSeen();
   if (xd::pt::ScreenEnabled() || xd::pt::EngineQuestionPossible() || xd::pt::TimerWatch() || xd::pt::PickerPossible() || xd::pt::ContinueWatch()) {
     if (IsTitleMenu(w) && w->state == 2 && w->pad_a4 == 0 && w->cursor >= 0 && w->cursor < 5 && !sTitleSelected &&
@@ -5447,6 +5682,7 @@ void Filter(PADStatus* status) {
       return;
     }
   }
+#endif
   EntryFilter(status);
 }
 
@@ -5701,6 +5937,7 @@ extern "C" {
 
 const PortMenuPage* pw_script_page() { static const PortMenuPage* p = xd::portwin::ScriptPage(real::MakePage()); return p; }
 void PortXD_SettingsMenuInit(void) {
+  xd::theme::SetArtwork(settings_theme::Paint, settings_theme::Label);
   if (fit::On()) std::atexit(fit::Finish);
   const es::Registry& reg = es::Global();
   PortAudio_SetVolume(static_cast<float>(reg.Int("audio.master_volume").Get()) / 100.f);
@@ -5944,7 +6181,11 @@ void PortXD_SettingsMenuOverlay(void) {
 
 }
 
-void PortXD_RegisterOnlineBattlePage(const PortMenuPage* page) { ex::sBattle = page; }
+void PortXD_RegisterOnlineBattlePage(const PortMenuPage* page) {
+#ifndef XD_FAITHFUL_ONLY
+  ex::sBattle = page;
+#endif
+}
 namespace xd::online {
 void SpectatorDriveVsMenus() { ::ol::D = ::ol::Driver(); ::ol::D.on = true; PortInput_SetPadFilter(Filter); }
 void LobbyBattleOver() { if (!::ol::lr::OpenResultPage()) PortMenu_Open(&::ol::kResultPage); }
@@ -5956,14 +6197,26 @@ bool PortXD_OpenOnlineTradeLive() {
   if (!PortMenu_Open(&ot::kPage)) { ot::sLive = false; return false; }
   return true;
 }
-bool PortXD_PcTradeAvailable() { return sOn; }
+bool PortXD_PcTradeAvailable() {
+#ifdef XD_FAITHFUL_ONLY
+  return false;
+#else
+  return sOn;
+#endif
+}
 bool PortXD_OpenNewGameSetup() {
   if (ng::nr::Wanted() && xd::portwin::OpenPage(ng::nr::MakePage())) return true;
   return PortMenu_Open(&ng::kSetupPage);
 }
 bool PortXD_OpenSavePicker() { return sp::Open() && PortMenu_Open(&sp::kPage); }
 extern "C" {
-bool PortXD_VsRowEnabled(void) { return sOn && ex::sBattle != nullptr; }
+bool PortXD_VsRowEnabled(void) {
+#ifdef XD_FAITHFUL_ONLY
+  return false;
+#else
+  return sOn && ex::sBattle != nullptr;
+#endif
+}
 int PortXD_VsRowChosenMode(void);
 void PortXD_VsRowPad(PADStatus* status, void* window);
 int32_t PortXD_VsMenuExtraSelected(void) {
@@ -6105,6 +6358,7 @@ void PortXD_ReliveHallExec(CMenuGlobalState& s) {
   xd::challenges::PurifyChamberClosed();
   sPurifyOpen.fetch_sub(1);
 }
+extern "C" bool PortXD_IsPurifyChamberOpen(void) { return sPurifyOpen.load(std::memory_order_relaxed) > 0; }
 extern "C" uint32_t PortXD_TouchContext(void) {
   constexpr uint32_t kDpadBit = 1u << 1, kXBit = 1u << 4, kZBit = 1u << 6, kLBit = 1u << 7, kRBit = 1u << 8;
   static int32_t sLastId = -2;

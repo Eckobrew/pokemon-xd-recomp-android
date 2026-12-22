@@ -1,3 +1,4 @@
+#include <xd_ui_theme.h>
 #include <port_speedrun.h>
 
 #include <settings.h>
@@ -75,7 +76,7 @@ extern "C" void PortSpeedrun_Draw(void) {
   const float margin = unit * 0.6f;
   const float x0 = right ? display.x - margin - boxW : margin;
   const float y0 = bottom ? display.y - margin - boxH : margin;
-  dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + boxW, y0 + boxH), IM_COL32(0, 0, 0, 165), pad);
+  xd::theme::Paint(dl, xd::theme::Part::Panel, ImVec2(x0, y0), ImVec2(x0 + boxW, y0 + boxH));
   if (v.checkCount > 0 && IntSetting("video.speedrun_checklist", 1) != 0) {
     float cw = 0.f;
     for (int i = 0; i < v.checkCount; i++) cw = std::max(cw, font->CalcTextSizeA(unit * 0.85f, 100000.f, 0.f, v.checks[i].text).x);
@@ -83,7 +84,7 @@ extern "C" void PortSpeedrun_Draw(void) {
     const float ch = pad * 2.f + unit * 1.15f * static_cast<float>(v.checkCount);
     const float cx = right ? display.x - margin - cw : margin;
     const float cy = bottom ? y0 - pad - ch : y0 + boxH + pad;
-    dl->AddRectFilled(ImVec2(cx, cy), ImVec2(cx + cw, cy + ch), IM_COL32(0, 0, 0, 165), pad);
+    xd::theme::Paint(dl, xd::theme::Part::Panel, ImVec2(cx, cy), ImVec2(cx + cw, cy + ch));
     float ly = cy + pad;
     for (int i = 0; i < v.checkCount; i++) {
       const int st = v.checks[i].state;
@@ -110,7 +111,7 @@ extern "C" void PortSpeedrun_Draw(void) {
   for (int i : rows) {
     const PortSpeedrunSplit& s = v.splits[i];
     const bool cur = i == v.current;
-    if (cur) dl->AddRectFilled(ImVec2(x0 + pad * 0.4f, y), ImVec2(x0 + boxW - pad * 0.4f, y + lineH), IM_COL32(60, 90, 160, 150), 3.f);
+    if (cur) xd::theme::Paint(dl, xd::theme::Part::Selection, ImVec2(x0 + pad * 0.4f, y), ImVec2(x0 + boxW - pad * 0.4f, y + lineH));
     const ImU32 nameCol = s.time[0] != 0 || cur ? white : grey;
     dl->AddText(font, unit, ImVec2(x0 + pad, y + unit * 0.1f), nameCol, s.name);
     const ImVec2 ts = font->CalcTextSizeA(unit, 100000.f, 0.f, s.time);

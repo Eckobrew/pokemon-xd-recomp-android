@@ -1,3 +1,4 @@
+#include <xd_ui_theme.h>
 #include "launcher.h"
 #include "launcher_browse.h"
 #include "launcher_data.h"
@@ -213,15 +214,7 @@ std::string Lower(std::string s) {
   return s;
 }
 
-ImVec4 Hex(uint32_t rgb, float a = 1.0f) {
-  return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, a);
-}
-
-const ImVec4 kGood = Hex(0x5FD69A), kWarn = Hex(0xF4C55C), kBad = Hex(0xFF7A70), kBusy = Hex(0x8FB8FF);
-const ImVec4 kDim = Hex(0xACA4C4), kFaint = Hex(0x7B7296);
-const ImVec4 kText = Hex(0xEFEAFA);
-const ImVec4 kAccent = Hex(0x9B6BFF), kAccentHover = Hex(0xB089FF), kAccentActive = Hex(0x8452F0);
-const ImVec4 kGround = Hex(0x110B1C), kPanel = Hex(0x1A1329), kPanelHigh = Hex(0x231A37), kLine = Hex(0x302549);
+using namespace xd::theme;
 
 ImU32 U32(const ImVec4& c, float alpha = 1.0f) { return ImGui::GetColorU32(ImVec4(c.x, c.y, c.z, c.w * alpha)); }
 
@@ -249,64 +242,10 @@ void ApplyStyle(float scale) {
   s.IndentSpacing = 22;
   s.ScrollbarSize = 12;
   s.GrabMinSize = 14;
+  xd::theme::Apply(s);
   s.WindowRounding = 0;
-  s.ChildRounding = 10;
-  s.FrameRounding = 7;
-  s.PopupRounding = 10;
-  s.GrabRounding = 7;
-  s.TabRounding = 7;
-  s.ScrollbarRounding = 8;
   s.WindowBorderSize = 0;
-  s.ChildBorderSize = 1;
-  s.PopupBorderSize = 1;
-  s.FrameBorderSize = 0;
-  s.TabBarBorderSize = 1;
-  s.TabBarOverlineSize = 2;
-  s.SeparatorTextBorderSize = 1;
   s.ScaleAllSizes(scale);
-  ImVec4* c = s.Colors;
-  c[ImGuiCol_Text] = kText;
-  c[ImGuiCol_TextDisabled] = kFaint;
-  c[ImGuiCol_WindowBg] = kGround;
-  c[ImGuiCol_ChildBg] = kPanel;
-  c[ImGuiCol_PopupBg] = Hex(0x201833);
-  c[ImGuiCol_TitleBg] = Hex(0x2A1F45);
-  c[ImGuiCol_TitleBgActive] = Hex(0x3A2A63);
-  c[ImGuiCol_TitleBgCollapsed] = Hex(0x2A1F45);
-  c[ImGuiCol_Border] = kLine;
-  c[ImGuiCol_FrameBg] = Hex(0x271E3E);
-  c[ImGuiCol_FrameBgHovered] = Hex(0x33284F);
-  c[ImGuiCol_FrameBgActive] = Hex(0x3D3061);
-  c[ImGuiCol_Button] = Hex(0x2F2549);
-  c[ImGuiCol_ButtonHovered] = Hex(0x43346A);
-  c[ImGuiCol_ButtonActive] = Hex(0x553F8C);
-  c[ImGuiCol_Header] = Hex(0x30264B);
-  c[ImGuiCol_HeaderHovered] = Hex(0x3B2E5C);
-  c[ImGuiCol_HeaderActive] = Hex(0x4A3A75);
-  c[ImGuiCol_CheckMark] = Hex(0xD2BEFF);
-  c[ImGuiCol_SliderGrab] = kAccent;
-  c[ImGuiCol_SliderGrabActive] = kAccentHover;
-  c[ImGuiCol_Tab] = Hex(0x211933);
-  c[ImGuiCol_TabHovered] = Hex(0x43346A);
-  c[ImGuiCol_TabSelected] = Hex(0x352A55);
-  c[ImGuiCol_TabSelectedOverline] = kAccentHover;
-  c[ImGuiCol_TabDimmed] = Hex(0x211933);
-  c[ImGuiCol_TabDimmedSelected] = Hex(0x2C2346);
-  c[ImGuiCol_TableHeaderBg] = Hex(0x241B39);
-  c[ImGuiCol_TableRowBg] = Hex(0x1A1329, 0.0f);
-  c[ImGuiCol_TableRowBgAlt] = Hex(0xFFFFFF, 0.025f);
-  c[ImGuiCol_TableBorderLight] = Hex(0x2A2140);
-  c[ImGuiCol_TableBorderStrong] = kLine;
-  c[ImGuiCol_Separator] = kLine;
-  c[ImGuiCol_SeparatorHovered] = kAccent;
-  c[ImGuiCol_ScrollbarBg] = Hex(0x000000, 0.0f);
-  c[ImGuiCol_ScrollbarGrab] = Hex(0x3A2E58);
-  c[ImGuiCol_ScrollbarGrabHovered] = Hex(0x4B3B72);
-  c[ImGuiCol_ScrollbarGrabActive] = Hex(0x5C4889);
-  c[ImGuiCol_PlotHistogram] = kAccent;
-  c[ImGuiCol_NavCursor] = kAccentHover;
-  c[ImGuiCol_TextSelectedBg] = Hex(0x9B6BFF, 0.35f);
-  c[ImGuiCol_ModalWindowDimBg] = Hex(0x06030C, 0.65f);
 }
 
 struct Fonts {
@@ -1478,7 +1417,7 @@ bool App::PlayButton(const char* label, ImVec2 size, bool enabled) {
   }
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImVec2 q(p.x + size.x, p.y + size.y);
-  const float r = 12 * scale_;
+  const float r = size.y * 0.5f;
   if (enabled) {
     for (int i = 3; i >= 1; i--) {
       const float g = i * 3 * scale_;
@@ -1486,8 +1425,9 @@ bool App::PlayButton(const char* label, ImVec2 size, bool enabled) {
                         U32(kAccent, 0.07f), r + g);
     }
   }
-  const ImVec4 fill = !enabled ? Hex(0x2B2342) : held ? kAccentActive : hovered ? kAccentHover : kAccent;
+  const ImVec4 fill = !enabled ? Hex(0x18181A) : held ? Hex(0x501014) : hovered ? Hex(0x303034) : Hex(0x101010);
   dl->AddRectFilled(p, q, U32(fill), r);
+  dl->AddRect(p, q, U32(enabled ? kSoft : kFaint), r, 0, 2.f * scale_);
   if (enabled) {
     dl->AddRectFilled(p, ImVec2(q.x, p.y + size.y * 0.5f), U32(Hex(0xFFFFFF), 0.08f), r,
                       ImDrawFlags_RoundCornersTop);
@@ -2427,9 +2367,9 @@ namespace eu = engine::update;
 fs::path OwnProgramFolder() { return sys::ProgramFolder(); }
 
 bool PrimaryButton(const char* label) {
-  ImGui::PushStyleColor(ImGuiCol_Button, kAccent);
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kAccentHover);
-  ImGui::PushStyleColor(ImGuiCol_ButtonActive, kAccentActive);
+  ImGui::PushStyleColor(ImGuiCol_Button, Hex(0x101010));
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Hex(0x303034));
+  ImGui::PushStyleColor(ImGuiCol_ButtonActive, Hex(0x501014));
   const bool clicked = ImGui::Button(label);
   ImGui::PopStyleColor(3);
   return clicked;
@@ -3060,9 +3000,9 @@ void App::DrawWelcomeWindow() {
     ImGui::CloseCurrentPopup();
   }
   ImGui::SameLine();
-  ImGui::PushStyleColor(ImGuiCol_Button, kAccent);
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kAccentHover);
-  ImGui::PushStyleColor(ImGuiCol_ButtonActive, kAccentActive);
+  ImGui::PushStyleColor(ImGuiCol_Button, Hex(0x101010));
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Hex(0x303034));
+  ImGui::PushStyleColor(ImGuiCol_ButtonActive, Hex(0x501014));
   const bool enhanced = ImGui::Button(Lbl(Tr("Play Enhanced"), "welcome-enhanced").c_str(), big);
   ImGui::PopStyleColor(3);
   ImGui::SetItemDefaultFocus();
@@ -3639,9 +3579,9 @@ void App::DrawDataWindows() {
     ImGui::TextUnformatted(Tr("Your saves, settings and mods need a home. Choose once; you can change it later on the Save page (\"Move my data\")."));
     ImGui::Spacing();
     const ImVec2 big(wrap, 48 * scale_);
-    ImGui::PushStyleColor(ImGuiCol_Button, kAccent);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kAccentHover);
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, kAccentActive);
+    ImGui::PushStyleColor(ImGuiCol_Button, Hex(0x101010));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Hex(0x303034));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, Hex(0x501014));
     const bool user = ImGui::Button(Lbl(Tr("Keep saves and settings in your user folder (recommended)"), "datafirst-user").c_str(), big);
     ImGui::PopStyleColor(3);
     ImGui::SetItemDefaultFocus();
@@ -5301,9 +5241,9 @@ void App::DrawFirstStart() {
         this, window_, kFilters, 2, nullptr, false);
   };
   const auto primary = [&](const char* label, const char* id, float width) {
-    ImGui::PushStyleColor(ImGuiCol_Button, kAccent);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kAccentHover);
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, kAccentActive);
+    ImGui::PushStyleColor(ImGuiCol_Button, Hex(0x101010));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Hex(0x303034));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, Hex(0x501014));
     const bool clicked = ImGui::Button(Lbl(label, id).c_str(), ImVec2(width, buttonH));
     ImGui::PopStyleColor(3);
     return clicked;
@@ -5617,7 +5557,7 @@ void App::DrawPadUi() {
   }
   const float h = promptH_;
   const ImVec2 a(vp->WorkPos.x, vp->WorkPos.y + vp->WorkSize.y - h), b(vp->WorkPos.x + vp->WorkSize.x, vp->WorkPos.y + vp->WorkSize.y);
-  dl->AddRectFilled(a, b, U32(Hex(0x0C0714), 0.96f));
+  dl->AddRectFilled(a, b, U32(Hex(0x080808), 0.96f));
   dl->AddLine(a, ImVec2(b.x, a.y), U32(kLine));
   ImFont* font = fonts_.caption;
   if (controls_.Listening()) {
@@ -5658,8 +5598,8 @@ void App::DrawHeader() {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImVec2 a = vp->WorkPos, b(vp->WorkPos.x + vp->WorkSize.x, vp->WorkPos.y + height);
   const float band = GroundIndex() >= 0 && !groundTex_.empty() ? 0.35f : 1.0f;
-  dl->AddRectFilledMultiColor(a, b, U32(Hex(0x2A1450), band), U32(kGround, band), U32(kGround, band),
-                              U32(Hex(0x1E0F38), band));
+  dl->AddRectFilledMultiColor(a, b, U32(Hex(0x50080C), band), U32(kGround, band), U32(kGround, band),
+                              U32(Hex(0x280406), band));
   dl->AddLine(ImVec2(a.x, b.y - 1), ImVec2(b.x, b.y - 1), U32(kLine));
   dl->AddRectFilledMultiColor(ImVec2(a.x, b.y - 2 * scale_), ImVec2(a.x + vp->WorkSize.x * 0.5f, b.y),
                               U32(kAccent, 0.9f), U32(kAccent, 0.0f), U32(kAccent, 0.0f), U32(kAccent, 0.9f));
@@ -5737,14 +5677,14 @@ void App::DrawNav(float height) {
     }
     const ImVec2 end(pos.x + w, pos.y + rowH);
     if (selected) {
-      dl->AddRectFilled(pos, end, U32(Hex(0x2E2350)), 8 * scale_);
+      dl->AddRectFilled(pos, end, U32(Hex(0x501014)), 8 * scale_);
       dl->AddRectFilled(ImVec2(pos.x, pos.y + 9 * scale_), ImVec2(pos.x + 3.5f * scale_, end.y - 9 * scale_),
                         U32(kAccentHover), 2 * scale_);
     } else if (hovered) {
-      dl->AddRectFilled(pos, end, U32(Hex(0x241B39)), 8 * scale_);
+      dl->AddRectFilled(pos, end, U32(Hex(0x242426)), 8 * scale_);
     }
-    const ImU32 ink = U32(selected ? kText : hovered ? Hex(0xD9D2EC) : kDim);
-    const ImU32 glyphInk = U32(selected ? kAccentHover : hovered ? Hex(0xC5B5EC) : kFaint);
+    const ImU32 ink = U32(selected ? kText : hovered ? Hex(0xF0F0F0) : kDim);
+    const ImU32 glyphInk = U32(selected ? kAccentHover : hovered ? Hex(0xFFD868) : kFaint);
     DrawGlyph(dl, GlyphOf(p), ImVec2(pos.x + 14 * scale_, pos.y + (rowH - glyph) * 0.5f), glyph, glyphInk);
     dl->AddText(fonts_.nav, fonts_.nav->FontSize,
                 ImVec2(pos.x + 14 * scale_ + glyph + 13 * scale_, pos.y + (rowH - fonts_.nav->FontSize) * 0.5f), ink,
@@ -5764,7 +5704,7 @@ void App::DrawNav(float height) {
     inNav |= ImGui::IsItemFocused();
     const bool hot = Hot();
     if (hot) {
-      dl->AddRectFilled(pos, ImVec2(pos.x + w, pos.y + rowH), U32(Hex(0x241B39)), 8 * scale_);
+      dl->AddRectFilled(pos, ImVec2(pos.x + w, pos.y + rowH), U32(Hex(0x242426)), 8 * scale_);
     }
     if (ImGui::GetIO().NavVisible && ImGui::IsItemFocused()) {
       dl->AddRect(pos, ImVec2(pos.x + w, pos.y + rowH), U32(kAccentHover), 8 * scale_, 0, 2 * scale_);
@@ -5793,7 +5733,7 @@ void App::DrawNavTop() {
     ImGui::OpenPopup("##pagemenu");
   }
   const ImVec2 end(pos.x + w, pos.y + rowH);
-  dl->AddRectFilled(pos, end, U32(Hex(0x2E2350)), 10 * scale_);
+  dl->AddRectFilled(pos, end, U32(Hex(0x501014)), 10 * scale_);
   dl->AddRect(pos, end, U32(kLine), 10 * scale_, 0, 1.0f * scale_);
   DrawGlyph(dl, GlyphOf(static_cast<int>(page_)), ImVec2(pos.x + 16 * scale_, pos.y + (rowH - glyph) * 0.5f), glyph, U32(kAccentHover));
   dl->AddText(fonts_.nav, fonts_.nav->FontSize, ImVec2(pos.x + 16 * scale_ + glyph + 14 * scale_, pos.y + (rowH - fonts_.nav->FontSize) * 0.5f),
@@ -5820,7 +5760,7 @@ void App::DrawNavTop() {
       }
       ImDrawList* pl = ImGui::GetWindowDrawList();
       if (selected) {
-        pl->AddRectFilled(rp, ImVec2(rp.x + rw, rp.y + rowH), U32(Hex(0x2E2350)), 8 * scale_);
+        pl->AddRectFilled(rp, ImVec2(rp.x + rw, rp.y + rowH), U32(Hex(0x501014)), 8 * scale_);
       }
       DrawGlyph(pl, GlyphOf(p), ImVec2(rp.x + 12 * scale_, rp.y + (rowH - glyph) * 0.5f), glyph, U32(selected ? kAccentHover : kFaint));
       pl->AddText(fonts_.nav, fonts_.nav->FontSize, ImVec2(rp.x + 12 * scale_ + glyph + 14 * scale_, rp.y + (rowH - fonts_.nav->FontSize) * 0.5f),
@@ -7405,7 +7345,7 @@ void App::DrawIconSection() {
     }
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 q(p.x + side, p.y + side);
-    dl->AddRectFilled(p, q, U32(on ? Hex(0x3A2D5C) : hovered ? Hex(0x2C2345) : kGround), 9 * scale_);
+    dl->AddRectFilled(p, q, U32(on ? Hex(0x681018) : hovered ? Hex(0x38383C) : kGround), 9 * scale_);
     if (tex != nullptr) {
       const float in = 6 * scale_;
       dl->AddImage(TexId(tex), ImVec2(p.x + in, p.y + in), ImVec2(q.x - in, q.y - in));
@@ -12513,6 +12453,17 @@ void App::Frame() {
   ImGui::Begin("##launcher", nullptr,
                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                    ImGuiWindowFlags_NoBringToFrontOnFocus);
+  if (!ground) {
+    // Match the alternating red bands of the game's options screen.
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float stripe = std::max(1.f, 2.f * scale_);
+    for (float y = 0; y < vp->WorkSize.y; y += stripe * 2.f) {
+      const float glow = 0.55f + 0.45f * std::sin(y / vp->WorkSize.y * 3.14159f);
+      dl->AddRectFilled(ImVec2(vp->WorkPos.x, vp->WorkPos.y + y),
+                        ImVec2(vp->WorkPos.x + vp->WorkSize.x, vp->WorkPos.y + std::min(y + stripe, vp->WorkSize.y)),
+                        U32(ImVec4(70.f / 255.f * glow, 4.f / 255.f, 6.f / 255.f, 1.f)));
+    }
+  }
   DrawHeader();
   promptH_ = controller_ ? 46 * scale_ : 0.0f;
   const bool message = !playError_.empty() || !saveError_.empty() || gameRunning_ || (bg_.preparing && bg_.shadersRunning) || (bg_.drawing && !bg_.preparing && !bg_.busy && !playWhenDrawn_) || (controller_ && !playWhy_.empty());
