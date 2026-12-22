@@ -1249,7 +1249,6 @@ int aurora_main(int argc, char** argv) {
     PortVideo_SetSettingsSaver(PortXD_SaveSettings);
     PortTouchPad_Init(PortXD_SaveSettings);
     PortTouchPad_SetContext(PortXD_TouchContext);
-    { extern void PortXD_TouchGameInit(void); PortXD_TouchGameInit(); }
   }
   {
     char icon[1024];

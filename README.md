@@ -1,6 +1,6 @@
 # Pokémon XD: Gale of Darkness — PC Port
 
-This checkout includes a [faithful, direct-boot Android edition](docs/ANDROID_FAITHFUL.md). Build it with `./build_android.sh`; the upstream feature list below describes the full port.
+This checkout includes a [faithful, direct-boot Android edition](docs/ANDROID_FAITHFUL.md). Build the personal bundled APK with `XD_BUNDLED_DISC=/path/to/your-XD.rvz ./build_android.sh`. It includes automatic disc setup and the original on-screen controller, with the direct game-screen touch additions removed. The upstream feature list below describes the full port.
 
 [![Discord: join](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/XVbDVXH4Pn)
 

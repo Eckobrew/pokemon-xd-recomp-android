@@ -26,12 +26,12 @@ android {
     ndkVersion System.getenv('ANDROID_NDK_VERSION') ?: '27.2.12479018'
     defaultConfig {
         def isXdTest = project.hasProperty('xdTest')
-        applicationId isXdTest ? 'com.eckonet.pokemonxd.test' : 'com.eckonet.pokemonxd'
-        manifestPlaceholders = [appLabel: isXdTest ? 'XD Test' : 'Pokémon XD']
+        applicationId isXdTest ? 'com.eckonet.pokemonxd.bundledtest' : 'com.eckonet.pokemonxd'
+        manifestPlaceholders = [appLabel: isXdTest ? 'XD Bundled Test' : 'Pokémon XD']
         minSdk 28
         targetSdk 35
-        versionCode 91302
-        versionName '0.9.13-faithful'
+        versionCode 91303
+        versionName '0.9.13-faithful-bundled'
         ndk { abiFilters abi }
     }
     sourceSets.main {
@@ -43,6 +43,7 @@ android {
                      '**/ApkInstaller.java', '**/Convert.java', '**/Draw.java', '**/HttpFetch.java'
         jniLibs.srcDirs = [staged]
     }
+    androidResources { noCompress += ['rvz'] }
     packaging.jniLibs.useLegacyPackaging = true // stub opens libxdgame.so by its extracted path
     buildTypes.release {
         minifyEnabled false

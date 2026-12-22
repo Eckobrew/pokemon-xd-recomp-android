@@ -34,3 +34,5 @@ __pycache__/
 /android/app/build/
 /android/local.properties
 /build-*.log
+
+android/app/src/main/assets/game.json

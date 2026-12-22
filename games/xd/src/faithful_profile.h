@@ -11,7 +11,13 @@ inline bool Allowed(std::string_view id) {
                       "gamepad1.", "gamepad2.", "gamepad3.", "gamepad4."}) {
     if (id.starts_with(prefix)) return true;
   }
-  if (id.starts_with("touch.")) return id != "touch.ff_button";
+  if (id.starts_with("touch.")) {
+    for (auto allowed : {"touch.layout", "touch.show", "touch.size", "touch.opacity", "touch.stick",
+                         "touch.haptics", "touch.positions_classic", "touch.positions_sidebars", "touch.positions_few"}) {
+      if (id == allowed) return true;
+    }
+    return false;
+  }
   if (id.starts_with("audio.") && id.ends_with("_volume")) return true;
   constexpr std::string_view ids[] = {
     "video.resolution_scale", "video.performance", "video.widescreen",

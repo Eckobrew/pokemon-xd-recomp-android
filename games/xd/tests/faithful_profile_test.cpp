@@ -37,14 +37,10 @@ int main() {
   assert(!xd::faithful::Allowed("x.mods"));
   assert(!xd::faithful::Allowed("touch.ff_button"));
   assert(xd::faithful::Allowed("touch.layout"));
-  assert(xd::faithful::Allowed("touch.enabled"));
-  assert(xd::faithful::Allowed("touch.smart_hide"));
-  assert(xd::faithful::Allowed("touch.direct"));
-  assert(xd::faithful::Allowed("touch.menu_pad"));
-  assert(reg.ValueText(reg.Find("touch.enabled")) == "on");
-  assert(reg.Bool("touch.smart_hide").Get());
-  assert(reg.ValueText(reg.Find("touch.direct")) == "smart");
-  assert(reg.ValueText(reg.Find("touch.menu_pad")) == "smart");
+  for (auto id : {"touch.enabled", "touch.smart_hide", "touch.direct", "touch.menu_pad"}) {
+    assert(!xd::faithful::Allowed(id));
+    assert(reg.Find(id) == engine::settings::kNoSetting);
+  }
   // Old Enhanced settings cannot re-enable gameplay changes through presets.
   reg.ApplyPreset(Preset::Enhanced);
   assert(reg.ValueText(reg.Find("gameplay.text_speed")) == "original");

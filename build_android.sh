@@ -26,6 +26,18 @@ cmake -S . -B build/android-arm64 -G Ninja -U '*sqlite3*'  \
   -DRust_CARGO_TARGET=aarch64-linux-android \
   -DBOREALIS_APP_DESCRIBE=0.9.13-faithful -DBOREALIS_APP_VERSION_CODE=91301
 cmake --build build/android-arm64 --target xd_android_main --parallel "${BUILD_JOBS:-2}"
+if [[ -n "${XD_BUNDLED_DISC:-}" ]]; then
+  python3 tools/stage_android_disc.py "$XD_BUNDLED_DISC"
+fi
+[[ -f android/app/src/main/assets/game.rvz && -f android/app/src/main/assets/game.json ]] || {
+  echo 'Set XD_BUNDLED_DISC to your XD RVZ or ZIP to build the bundled edition.' >&2
+  exit 1
+}
 (cd android && ./gradlew --no-daemon :app:assembleRelease)
 mkdir -p dist
-cp android/app/build/outputs/apk/release/app-release.apk dist/Pokemon-XD-faithful-arm64.apk
+apk=android/app/build/outputs/apk/release/app-release.apk
+python3 tools/verify_bundled_android.py "$apk" --report build/bundled-apk-verification.json
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+cp "$apk" dist/Pokemon-XD-faithful-arm64.apk.partial
+mv dist/Pokemon-XD-faithful-arm64.apk.partial dist/Pokemon-XD-faithful-arm64.apk
+sha256sum dist/Pokemon-XD-faithful-arm64.apk > dist/Pokemon-XD-faithful-arm64.sha256

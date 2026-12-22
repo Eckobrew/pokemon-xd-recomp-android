@@ -23,7 +23,6 @@
 #include <i18n.h>
 #include <port_menu.h>
 #include <port_speedups.h>
-#include <port_touch_game.h>
 #include <settings.h>
 
 #include <algorithm>
@@ -165,68 +164,13 @@ std::string sToast;
 
 struct Cfg {
   bool ready = false;
-  int enabled = 0; // 0 = on, 1 = controller_off, 2 = off
   int layout = kSideBars;
   int show = 0;
-  bool smartHide = true;
-  int direct = PORT_TOUCH_DIRECT_SMART;
-  int menuPad = 0; // 0 = smart, 1 = hide, 2 = dim, 3 = keep
   float size = 1, see = 0.3f;
   bool floating = false, ffButton = true, haptics = true;
   uint32_t changes = ~0u;
 };
 Cfg sCfg;
-
-PortTouchGameCallbacks sGameTouch{};
-float sAlphaScale = 1.f;
-float sCtlAlpha[kCount] = {};
-Uint64 sLastFadeMs = 0;
-Uint64 sLastUnlockTapMs = 0;
-struct Ripple {
-  bool used = false;
-  float gx = 0.f, gy = 0.f;
-  Uint64 t0 = 0;
-  bool confirm = false;
-};
-Ripple sRipples[4];
-
-bool ControllerConnected();
-ImVec2 Screen();
-
-bool TouchInputDisabledNow() {
-  return sCfg.enabled == 2 || (sCfg.enabled == 1 && ControllerConnected());
-}
-
-int ActiveGameTouchMode(bool* cancellable = nullptr) {
-  if (cancellable != nullptr) *cancellable = false;
-  if (TouchInputDisabledNow() || sCfg.direct == PORT_TOUCH_DIRECT_OFF || sMine != 0 || sGameTouch.query_mode == nullptr) {
-    return PORT_TOUCH_GAME_NONE;
-  }
-  return sGameTouch.query_mode(cancellable);
-}
-
-void ToGameCoords(float px, float py, float* gx, float* gy) {
-  float ox = 0.f, oy = 0.f, sc = 1.f;
-  PortMenu_PictureRect(&ox, &oy, &sc);
-  const float inv = sc > 0.001f ? sc : 1.f;
-  *gx = (px - ox) / inv;
-  *gy = (py - oy) / inv;
-}
-
-Rect BackPillRect() {
-  const ImVec2 sc = Screen();
-  const float H = sc.y;
-  return {H * 0.095f, H * 0.055f, H * 0.072f, H * 0.036f};
-}
-
-bool ShowBackPill(int gameMode, bool cancellable) {
-  return !TouchInputDisabledNow() && gameMode != PORT_TOUCH_GAME_NONE && gameMode != PORT_TOUCH_GAME_MOVIE &&
-         cancellable && sCfg.menuPad != 3 && sMine == 0;
-}
-
-bool IsUtilityControl(int c) {
-  return c == kPause || c == kFf;
-}
 
 #ifdef __ANDROID__
 constexpr bool kPhone = true;
@@ -273,21 +217,10 @@ void Refresh() {
   if (sCfg.changes == r.Changes() && sCfg.ready) return;
   sCfg.ready = true;
   sCfg.changes = r.Changes();
-  const size_t enIdx = r.Find("touch.enabled");
-  const std::string en = enIdx != es::kNoSetting ? r.ValueText(enIdx) : "on";
-  sCfg.enabled = en == "off" ? 2 : en == "controller_off" ? 1 : 0;
   const std::string lay = r.ValueText(r.Find("touch.layout"));
   sCfg.layout = lay == "classic" ? kClassic : lay == "few" ? kFew : kSideBars;
   const std::string show = r.ValueText(r.Find("touch.show"));
   sCfg.show = show == "always" ? 1 : show == "never" ? 2 : 0;
-  const size_t smartIdx = r.Find("touch.smart_hide");
-  sCfg.smartHide = smartIdx == es::kNoSetting || r.Bool("touch.smart_hide").Get();
-  const size_t directIdx = r.Find("touch.direct");
-  const std::string direct = directIdx != es::kNoSetting ? r.ValueText(directIdx) : "smart";
-  sCfg.direct = direct == "off" ? PORT_TOUCH_DIRECT_OFF : direct == "single" ? PORT_TOUCH_DIRECT_SINGLE : direct == "two_tap" ? PORT_TOUCH_DIRECT_TWOTAP : PORT_TOUCH_DIRECT_SMART;
-  const size_t menuPadIdx = r.Find("touch.menu_pad");
-  const std::string menuPad = menuPadIdx != es::kNoSetting ? r.ValueText(menuPadIdx) : "smart";
-  sCfg.menuPad = menuPad == "hide" ? 1 : menuPad == "dim" ? 2 : menuPad == "keep" ? 3 : 0;
   sCfg.size = static_cast<float>(r.Int("touch.size").Get()) / 100.f;
   sCfg.see = static_cast<float>(r.Int("touch.opacity").Get()) / 100.f;
   sCfg.floating = r.ValueText(r.Find("touch.stick")) == "floating";
@@ -362,39 +295,8 @@ bool InsideBox(const Rect& r, float x, float y, float grow) {
   return std::fabs(x - r.cx) <= r.hw * grow && std::fabs(y - r.cy) <= r.hh * grow;
 }
 
-bool ControlTargetVisible(int c, int gameMode, uint32_t smartMask, float* outAlphaScale) {
-  if (outAlphaScale != nullptr) *outAlphaScale = 1.f;
-  if (!Wanted(c)) return false;
-  if (IsUtilityControl(c)) {
-    if (outAlphaScale != nullptr) *outAlphaScale = (smartMask & PORT_TOUCH_SCENE_CINEMA) ? 0.35f : 1.f;
-    return !TouchInputDisabledNow();
-  }
-  const bool inMenu = gameMode != PORT_TOUCH_GAME_NONE && sMine == 0;
-  if (sCfg.smartHide && sGameTouch.query_controls != nullptr && sMoreUntil <= SDL_GetTicks()) {
-    if ((smartMask & (1u << c)) == 0u) return false;
-    if (inMenu) {
-      if (sCfg.menuPad == 1) return false;
-      if (outAlphaScale != nullptr) *outAlphaScale = (sCfg.menuPad == 3) ? 1.f : 0.25f;
-    }
-    return true;
-  }
-  if (inMenu) {
-    if (sCfg.menuPad == 1) return false;
-    if (outAlphaScale != nullptr) *outAlphaScale = (sCfg.menuPad == 3) ? 1.f : 0.22f;
-  }
-  return true;
-}
-
 bool HitControl(int c, float x, float y) {
   if (!Wanted(c)) return false;
-  if (sMine == 0) {
-    bool cancellable = false;
-    const int gameMode = ActiveGameTouchMode(&cancellable);
-    const uint32_t smartMask = (sCfg.smartHide && sGameTouch.query_controls != nullptr)
-                                   ? sGameTouch.query_controls(sCfg.direct != PORT_TOUCH_DIRECT_OFF, sCfg.menuPad)
-                                   : PORT_TOUCH_CTL_ALL_GAMEPLAY;
-    if (!ControlTargetVisible(c, gameMode, smartMask, nullptr)) return false;
-  }
   const Rect r = Place(c);
   switch (c) {
   case kStick: {
@@ -420,7 +322,7 @@ int ControlAt(float x, float y) {
   return -1;
 }
 
-float Alpha() { return (1.f - sCfg.see) * sAlphaScale; }
+float Alpha() { return 1.f - sCfg.see; }
 ImU32 Col(int r, int g, int b, float a = 1.f) {
   return IM_COL32(r, g, b, static_cast<int>(std::clamp(a * Alpha(), 0.f, 1.f) * 255.f));
 }
@@ -525,9 +427,6 @@ void Octagon(ImDrawList* dl, ImVec2 c, float r, ImU32 col, float thick) {
 bool DownNow(int c) { return sDown[c] != 0 || sHold[c] > sPump; }
 
 void DrawControl(ImDrawList* dl, int c, bool edit) {
-#ifdef XD_FAITHFUL_ONLY
-  if (c == kFf) return;
-#endif
   if (!Wanted(c) && !edit) return;
   if (!Wanted(c) && edit && !kTable[TableOf()][c].present) return;
   const Rect r = Place(c);
@@ -695,28 +594,21 @@ bool PausePage(void*, const PortMenuInput* in) {
   ImDrawList* dl = port_imgui::Foreground();
   const ImVec2 sc = Screen();
   const float H = sc.y;
-  dl->AddRectFilled(ImVec2(0, 0), sc, IM_COL32(0, 0, 0, 128));
+  dl->AddRectFilled(ImVec2(0, 0), sc, IM_COL32(0, 0, 0, 90));
+  const float rowH = H * 0.095f, gap = H * 0.012f;
   const float x1 = sc.x * 0.5f + H * 0.55f + (WideRender() ? H * 0.0f : 0.f);
   const float rowW = std::min(sc.x * 0.4f, H * 0.78f);
   const float x0 = std::min(x1, sc.x - H * 0.06f) - rowW;
   PauseTitle(dl, Tr("PAUSED"), sc.x * 0.5f - H * 0.9f, H * 0.04f, H * 0.075f);
-  const bool wide = WideRender();
-  (void)wide;
   struct Item { int id; std::string text; bool on; };
   const es::Registry& r = es::Global();
-  const char* const touchLabel = sCfg.enabled == 2 ? "TOUCH SCREEN: OFF" : (sCfg.enabled == 1 ? "TOUCH: OFF WITH PAD" : "TOUCH SCREEN: ON");
-#ifdef XD_FAITHFUL_ONLY
-  std::vector<Item> items = {{0, Tr("RESUME"), true}, {1, Tr("SETTINGS"), true}, {2, Tr("BUTTONS"), true},
-                             {7, Tr(touchLabel), true}};
-#else
-  std::vector<Item> items = {{0, Tr("RESUME"), true}, {1, Tr("SETTINGS"), true}, {2, Tr("BUTTONS"), true},
-                             {7, Tr(touchLabel), true}, {3, Tr("PHOTO MODE"), r.Bool("video.photo_mode").Get()}};
+  std::vector<Item> items = {{0, Tr("RESUME"), true}, {1, Tr("SETTINGS"), true}, {2, Tr("BUTTONS"), true}};
+#ifndef XD_FAITHFUL_ONLY
+  items.push_back({3, Tr("PHOTO MODE"), r.Bool("video.photo_mode").Get()});
   if (PortXD_CheatsEnabled() != 0) items.push_back({4, Tr("CHEATS"), true});
   items.push_back({5, Tr("BUG REPORT"), true});
 #endif
   items.push_back({6, std::string(sQuitAsk ? Tr("QUIT? TAP AGAIN") : Tr("QUIT")), true});
-  const float rowH = items.size() > 6 ? H * 0.074f : H * 0.090f;
-  const float gap = items.size() > 6 ? H * 0.009f : H * 0.011f;
   float y = H * 0.17f;
   float tx = 0.f, ty = 0.f;
   const int sel = TakeTap(&tx, &ty) ? RowAt(tx, ty) : -1;
@@ -737,15 +629,6 @@ bool PausePage(void*, const PortMenuInput* in) {
   if (sel == 0) close = true;
   else if (sel == 1) { sAfterPage = kOpenGameSettings; close = true; }
   else if (sel == 2) { sAfterPage = kOpenButtons; close = true; }
-  else if (sel == 7) {
-    const char* next = (sCfg.enabled == 0) ? "off" : "on";
-    SetEnum("touch.enabled", next);
-    if (sCfg.enabled == 0) {
-      sToast = Tr("Touch screen off — press Back or Start for Pause");
-      sToastUntil = SDL_GetTicks() + 3500;
-    }
-    Refresh();
-  }
   else if (sel == 3) { sAfterPage = kPhoto; close = true; }
   else if (sel == 4) { sAfterPage = kOpenCheats; close = true; }
   else if (sel == 5) { sAfterPage = kBugReport; close = true; }
@@ -776,19 +659,12 @@ bool SettingsPage(void*, const PortMenuInput* in) {
   xd::theme::Paint(dl, xd::theme::Part::Title, ImVec2(px0, H * 0.035f), ImVec2(px1, H * 0.105f));
   xd::theme::Label(dl, ImVec2(px0 + H * 0.03f, H * 0.035f), ImVec2(px1 - H * 0.03f, H * 0.105f), Tr("TOUCH BUTTONS"),
                    IM_COL32(240, 240, 240, 255), H * 0.045f, true);
-  const float rowH = H * (kPhone ? 0.052f : 0.056f), gap = H * (kPhone ? 0.006f : 0.007f);
-  float y = H * 0.112f;
+  const float rowH = H * (kPhone ? 0.071f : 0.078f), gap = H * (kPhone ? 0.0095f : 0.0105f);
+  float y = H * 0.115f;
   struct Item { int id; std::string label, value; bool arrows; };
-  const char* const enabledLabel = Choice(sCfg.enabled, "On", "Off with controller", "Off");
-  const char* const directLabel = sCfg.direct == PORT_TOUCH_DIRECT_OFF ? "Off" : sCfg.direct == PORT_TOUCH_DIRECT_SINGLE ? "Single tap" : sCfg.direct == PORT_TOUCH_DIRECT_TWOTAP ? "Two-tap" : "Smart";
-  const char* const menuPadLabel = sCfg.menuPad == 1 ? "Hide" : sCfg.menuPad == 2 ? "Dim" : sCfg.menuPad == 3 ? "Keep" : "Smart";
   std::vector<Item> items = {
-      {12, Tr("Touch screen"), Tr(enabledLabel), true},
       {0, Tr("Layout"), Tr(Choice(sCfg.layout, "Classic pad", "Side bars", "Few buttons")), true},
       {1, Tr("Show buttons"), Tr(Choice(sCfg.show, "Auto", "Always", "Never")), true},
-      {13, Tr("Hide unused buttons"), Tr(sCfg.smartHide ? "On" : "Off"), true},
-      {10, Tr("Touch menus"), Tr(directLabel), true},
-      {11, Tr("Buttons in menus"), Tr(menuPadLabel), true},
       {2, Tr("Button size"), std::to_string(static_cast<int>(sCfg.size * 100.f + 0.5f)) + "%", true},
       {3, Tr("See-through"), std::to_string(static_cast<int>(sCfg.see * 100.f + 0.5f)) + "%", true},
       {9, Tr("Vibrate on press"), Tr(sCfg.haptics ? "On" : "Off"), true},
@@ -800,9 +676,7 @@ bool SettingsPage(void*, const PortMenuInput* in) {
       {7, Tr("Back to the defaults"), "", false},
       {8, Tr("DONE"), "", false},
   };
-  if (!kPhone) {
-    items.erase(std::remove_if(items.begin(), items.end(), [](const Item& it) { return it.id == 9; }), items.end());
-  }
+  if (!kPhone) items.erase(items.begin() + 4);
   float tx = 0.f, ty = 0.f;
   const bool tapped = TakeTap(&tx, &ty);
   const int sel = tapped ? RowAt(tx, ty) : -1;
@@ -814,20 +688,8 @@ bool SettingsPage(void*, const PortMenuInput* in) {
   sRows = sRowsNow;
   const int dirStep = rightHalf ? 1 : -1;
   switch (sel) {
-  case 12: SetEnum("touch.enabled", Choice((sCfg.enabled + (dirStep > 0 ? 1 : 2)) % 3, "on", "controller_off", "off")); break;
   case 0: SetEnum("touch.layout", kLayoutId[(sCfg.layout + (dirStep > 0 ? 1 : kLayouts - 1)) % kLayouts]); break;
   case 1: SetEnum("touch.show", Choice((sCfg.show + (dirStep > 0 ? 1 : 2)) % 3, "auto", "always", "never")); break;
-  case 13: es::Global().SetBool("touch.smart_hide", !sCfg.smartHide); if (sSave != nullptr) sSave(); break;
-  case 10: {
-    static const char* const kIds[4] = {"off", "smart", "single", "two_tap"};
-    SetEnum("touch.direct", kIds[(sCfg.direct + (dirStep > 0 ? 1 : 3)) % 4]);
-    break;
-  }
-  case 11: {
-    static const char* const kPadIds[4] = {"smart", "hide", "dim", "keep"};
-    SetEnum("touch.menu_pad", kPadIds[(sCfg.menuPad + (dirStep > 0 ? 1 : 3)) % 4]);
-    break;
-  }
   case 2: SetInt("touch.size", std::clamp(static_cast<int>(sCfg.size * 100.f + 0.5f) + dirStep * 10, 50, 150)); break;
   case 3: SetInt("touch.opacity", std::clamp(static_cast<int>(sCfg.see * 100.f + 0.5f) + dirStep * 10, 0, 90)); break;
   case 4: SetEnum("touch.stick", sCfg.floating ? "fixed" : "floating"); break;
@@ -835,7 +697,7 @@ bool SettingsPage(void*, const PortMenuInput* in) {
   case 9: es::Global().SetBool("touch.haptics", !sCfg.haptics); if (sSave != nullptr) sSave(); break;
   case 6: sAfterPage = kOpenEdit; return false;
   case 7:
-    for (const char* id : {"touch.enabled", "touch.layout", "touch.show", "touch.smart_hide", "touch.direct", "touch.menu_pad", "touch.size", "touch.opacity", "touch.stick", "touch.ff_button", "touch.haptics", "touch.positions_classic",
+    for (const char* id : {"touch.layout", "touch.show", "touch.size", "touch.opacity", "touch.stick", "touch.ff_button", "touch.haptics", "touch.positions_classic",
                            "touch.positions_sidebars", "touch.positions_few"}) {
       const size_t i = es::Global().Find(id);
       if (i != es::kNoSetting) es::Global().Set(i, es::Global().DefaultOf(i, es::Preset::Original));
@@ -938,81 +800,14 @@ bool Visible() {
 }
 
 void DrawOverlayOnly(ImDrawList* dl, bool edit) {
-  bool cancellable = false;
-  const int gameMode = edit ? PORT_TOUCH_GAME_NONE : ActiveGameTouchMode(&cancellable);
-  const uint32_t smartMask = (!edit && sCfg.smartHide && sGameTouch.query_controls != nullptr)
-                                 ? sGameTouch.query_controls(sCfg.direct != PORT_TOUCH_DIRECT_OFF, sCfg.menuPad)
-                                 : PORT_TOUCH_CTL_ALL_GAMEPLAY;
-  const Uint64 now = SDL_GetTicks();
-  const float dt = (sLastFadeMs == 0 || now < sLastFadeMs) ? (1.f / 60.f) : std::min(0.1f, static_cast<float>(now - sLastFadeMs) / 1000.f);
-  sLastFadeMs = now;
   for (int c : {kStick, kDpad, kL, kR, kZ, kY, kX, kA, kB, kC, kStart, kMore, kPause, kFf}) {
-    float targetAlpha = 0.f;
-    if (edit) {
-      targetAlpha = 1.f;
-      sCtlAlpha[c] = 1.f;
-    } else {
-      float aScale = 1.f;
-      const bool vis = ControlTargetVisible(c, gameMode, smartMask, &aScale);
-      targetAlpha = vis ? aScale : 0.f;
-      const float step = dt * 7.5f;
-      if (sCtlAlpha[c] < targetAlpha) sCtlAlpha[c] = std::min(targetAlpha, sCtlAlpha[c] + step);
-      else if (sCtlAlpha[c] > targetAlpha) sCtlAlpha[c] = std::max(targetAlpha, sCtlAlpha[c] - step);
-    }
-    if (!edit && sCtlAlpha[c] < 0.02f) continue;
-    sAlphaScale = edit ? 1.f : sCtlAlpha[c];
     DrawControl(dl, c, edit);
-    sAlphaScale = 1.f;
     if (edit && sEditSel == c) {
       const Rect r = Place(c);
       const float x = r.cx + r.hw, y = r.cy + r.hh;
       dl->AddRect(ImVec2(r.cx - r.hw, r.cy - r.hh), ImVec2(r.cx + r.hw, r.cy + r.hh), IM_COL32(255, 220, 60, 255), 0.f, 0, 3.f);
       dl->AddCircleFilled(ImVec2(x, y), Screen().y * 0.022f, IM_COL32(255, 220, 60, 255), 16);
     }
-  }
-  sAlphaScale = 1.f;
-}
-
-void DrawUnlockPill(ImDrawList* dl) {
-  const Rect r = Place(kPause);
-  const float hw = std::max(r.hw * 1.45f, Screen().y * 0.07f);
-  const float hh = std::max(r.hh * 0.85f, Screen().y * 0.028f);
-  const ImU32 fill = IM_COL32(24, 24, 30, 56);
-  const ImU32 edge = IM_COL32(235, 235, 240, 68);
-  dl->AddRectFilled(ImVec2(r.cx - hw, r.cy - hh), ImVec2(r.cx + hw, r.cy + hh), fill, hh);
-  dl->AddRect(ImVec2(r.cx - hw, r.cy - hh), ImVec2(r.cx + hw, r.cy + hh), edge, hh, 0, 1.5f);
-  Letter(dl, ImVec2(r.cx, r.cy), hh * 0.9f, Tr("TOUCH OFF"), IM_COL32(235, 235, 240, 80));
-}
-
-void DrawBackPill(ImDrawList* dl, int gameMode, bool cancellable) {
-  if (!ShowBackPill(gameMode, cancellable)) return;
-  const Rect r = BackPillRect();
-  const ImU32 fill = IM_COL32(24, 24, 30, 195);
-  const ImU32 edge = IM_COL32(235, 235, 240, 225);
-  dl->AddRectFilled(ImVec2(r.cx - r.hw, r.cy - r.hh), ImVec2(r.cx + r.hw, r.cy + r.hh), fill, r.hh);
-  dl->AddRect(ImVec2(r.cx - r.hw, r.cy - r.hh), ImVec2(r.cx + r.hw, r.cy + r.hh), edge, r.hh, 0, std::max(1.5f, r.hh * 0.08f));
-  Letter(dl, ImVec2(r.cx, r.cy), r.hh * 0.95f, Tr("BACK"), IM_COL32(240, 240, 244, 240));
-}
-
-void DrawRipples(ImDrawList* dl) {
-  const Uint64 now = SDL_GetTicks();
-  float ox = 0.f, oy = 0.f, sc = 1.f;
-  PortMenu_PictureRect(&ox, &oy, &sc);
-  constexpr Uint64 kDurMs = 170;
-  for (Ripple& rp : sRipples) {
-    if (!rp.used) continue;
-    const Uint64 age = now >= rp.t0 ? now - rp.t0 : 0;
-    if (age >= kDurMs) {
-      rp.used = false;
-      continue;
-    }
-    const float t = static_cast<float>(age) / static_cast<float>(kDurMs);
-    const float px = ox + rp.gx * sc;
-    const float py = oy + rp.gy * sc;
-    const float rad = (10.f + 22.f * t) * sc;
-    const int alpha = static_cast<int>((1.f - t) * 185.f);
-    const ImU32 col = rp.confirm ? IM_COL32(72, 212, 184, alpha) : IM_COL32(235, 240, 248, alpha);
-    dl->AddCircle(ImVec2(px, py), rad, col, 24, std::max(2.f, 2.5f * sc));
   }
 }
 
@@ -1202,12 +997,16 @@ void FingerDown(const SDL_TouchFingerEvent& t) {
   f->y = f->sy = t.y * sc.y;
   f->t0 = SDL_GetTicks();
   Refresh();
-  if (Mode() == 0) { f->role = 0; return; }
   const bool wasHidden = !Visible() && sCfg.show == 0 && Mode() != 0;
-  bool cancellable = false;
-  const int gameMode = ActiveGameTouchMode(&cancellable);
+  if (Mode() == 0) { f->role = 0; return; }
+  if (wasHidden) {
+    sShown = true;
+    f->role = 5;
+    std::fprintf(stderr, "[touch pad] buttons shown (the screen was touched)\n");
+    return;
+  }
+  if (sCfg.show == 2) { f->role = 0; return; }
   if (sMine == 3) {
-    if (sCfg.show == 2) { f->role = 0; return; }
     if (sEditSel >= 0) {
       const Rect r = Place(sEditSel);
       const float hx = r.cx + r.hw, hy = r.cy + r.hh;
@@ -1229,96 +1028,8 @@ void FingerDown(const SDL_TouchFingerEvent& t) {
     return;
   }
   if (sMine != 0) { f->role = 2; return; }
-
-  if (TouchInputDisabledNow()) {
-    if (sCfg.enabled == 2 && !ControllerConnected() && !PortMenu_Active()) {
-      const Rect r = Place(kPause);
-      if (InsideBox(r, f->x, f->y, 1.5f)) {
-        const Uint64 now = SDL_GetTicks();
-        if (sLastUnlockTapMs != 0 && now - sLastUnlockTapMs <= 450) {
-          sLastUnlockTapMs = 0;
-          sAction = kOpenPause;
-          Buzz();
-        } else {
-          sLastUnlockTapMs = now;
-          sToast = Tr("Tap again to open Pause");
-          sToastUntil = now + 1500;
-        }
-      }
-    }
-    f->role = 0;
-    return;
-  }
-
-  auto tryGameTouch = [&]() -> bool {
-    if (gameMode == PORT_TOUCH_GAME_NONE || sGameTouch.finger_down == nullptr) return false;
-    float gx = 0.f, gy = 0.f;
-    ToGameCoords(f->x, f->y, &gx, &gy);
-    if (sGameTouch.finger_down(f->id, gx, gy)) {
-      f->role = 6;
-      return true;
-    }
-    return false;
-  };
-
-  if (ShowBackPill(gameMode, cancellable) && InsideBox(BackPillRect(), f->x, f->y, 1.15f)) {
-    f->role = 7;
-    Buzz();
-    return;
-  }
-
-  // Always allow Pause / FF utility buttons when visible.
-  if (sCfg.show != 2 && !wasHidden) {
-    const int c = ControlAt(f->x, f->y);
-    if (c >= 0 && IsUtilityControl(c)) {
-      f->role = 1;
-      f->ctl = c;
-      sDown[c] = 1;
-      sHold[c] = sPump + 3;
-      Buzz();
-      if (c == kFf) PushKey(ActionKey(ec::Action::FastForward, SDL_SCANCODE_TAB), true);
-      return;
-    }
-  }
-
-  // When Show buttons == Never, still allow direct game touch!
-  if (sCfg.show == 2) {
-    if (!tryGameTouch()) f->role = 0;
-    return;
-  }
-
-  if (wasHidden) {
-    sShown = true;
-    std::fprintf(stderr, "[touch pad] buttons shown (the screen was touched)\n");
-    if (tryGameTouch()) return;
-    f->role = 5;
-    return;
-  }
-
-  // During touchable game menus:
-  //   hide  (1): skip gamepad hit-testing completely; forward to direct game touch.
-  //   smart (0): PC Box keeps X/Z modifier buttons reachable; otherwise direct touch wins first.
-  //   dim   (2): let direct game touch win first; fall back to dimmed gamepad control if game declines.
-  //   keep  (3): let gamepad buttons win where they overlap; forward remaining touches to game touch.
-  if (gameMode != PORT_TOUCH_GAME_NONE) {
-    if (sCfg.menuPad == 1) {
-      if (!tryGameTouch()) f->role = 0;
-      return;
-    }
-    if (sCfg.menuPad == 0 && gameMode == PORT_TOUCH_GAME_PCBOX) {
-      const int mc = ControlAt(f->x, f->y);
-      if (mc < 0) {
-        if (!tryGameTouch()) f->role = 0;
-        return;
-      }
-    } else if (sCfg.menuPad == 0 || sCfg.menuPad == 2) {
-      if (tryGameTouch()) return;
-    }
-  }
-
   const int c = ControlAt(f->x, f->y);
   if (c < 0) {
-    if (gameMode != PORT_TOUCH_GAME_NONE && sCfg.menuPad == 3 && tryGameTouch()) return;
     if (PortMenu_Active()) f->role = 0;
     return;
   }
@@ -1368,10 +1079,6 @@ void FingerMove(const SDL_TouchFingerEvent& t) {
     const float d0 = std::sqrt((f->sx - r.cx) * (f->sx - r.cx) + (f->sy - r.cy) * (f->sy - r.cy));
     const float d1 = std::sqrt((f->x - r.cx) * (f->x - r.cx) + (f->y - r.cy) * (f->y - r.cy));
     if (d0 > 1.f) sMoves[sCfg.layout][f->ctl].scale = std::clamp(f->startScale * d1 / d0, 0.4f, 2.5f);
-  } else if (f->role == 6 && sGameTouch.finger_move != nullptr) {
-    float gx = 0.f, gy = 0.f;
-    ToGameCoords(f->x, f->y, &gx, &gy);
-    sGameTouch.finger_move(f->id, gx, gy);
   }
 }
 
@@ -1388,12 +1095,6 @@ void FingerUp(const SDL_TouchFingerEvent& t, bool cancel) {
     sTaps.push_back({f->sx, f->sy});
   } else if (f->role == 3 || f->role == 4) {
     SaveMoves();
-  } else if (f->role == 6 && sGameTouch.finger_up != nullptr) {
-    float gx = 0.f, gy = 0.f;
-    ToGameCoords(f->x, f->y, &gx, &gy);
-    sGameTouch.finger_up(f->id, gx, gy, cancel);
-  } else if (f->role == 7 && tap && sGameTouch.back_pressed != nullptr) {
-    sGameTouch.back_pressed();
   }
   f->used = false;
 }
@@ -1430,13 +1131,9 @@ void PortTouchPad_HandleEvent(const void* sdlEvent) {
       const Uint64 now = SDL_GetTicks();
       if (e->key.repeat || (lastBack != 0 && now - lastBack < 600)) break;
       lastBack = now;
-      std::fprintf(stderr, "[touch pad] back gesture: %s\n", sMine != 0 ? "back on the open page" : "the game or pause list");
+      std::fprintf(stderr, "[touch pad] back gesture: %s\n", sMine != 0 ? "back on the open page" : "the pause list");
       if (sMine != 0) sBack = true;
-      else if (TouchInputDisabledNow()) {
-        if (!PortMenu_Active() && sAction == kNone) sAction = kOpenPause;
-      } else if (sCfg.direct != PORT_TOUCH_DIRECT_OFF && sGameTouch.back_pressed != nullptr && sGameTouch.back_pressed()) {
-        Buzz();
-      } else if (!PortMenu_Active() && sAction == kNone) sAction = kOpenPause;
+      else if (!PortMenu_Active() && sAction == kNone) sAction = kOpenPause;
       break;
     }
     NoteOtherDevice("a keyboard");
@@ -1464,34 +1161,6 @@ void PortTouchPad_Init(void (*saveSettings)(void)) {
 }
 
 bool PortTouchPad_InUse(void) { return Mode() != 0 && sTouchScreenSeen; }
-
-void PortTouchPad_SetGameTouch(const PortTouchGameCallbacks* cb) {
-  if (cb != nullptr) sGameTouch = *cb;
-  else sGameTouch = PortTouchGameCallbacks{};
-}
-
-void PortTouchPad_Buzz(void) { Buzz(); }
-
-void PortTouchPad_ShowRipple(float gx, float gy, bool confirm) {
-  const Uint64 now = SDL_GetTicks();
-  Ripple* slot = &sRipples[0];
-  for (Ripple& rp : sRipples) {
-    if (!rp.used) { slot = &rp; break; }
-    if (rp.t0 < slot->t0) slot = &rp;
-  }
-  slot->used = true;
-  slot->gx = gx;
-  slot->gy = gy;
-  slot->t0 = now;
-  slot->confirm = confirm;
-}
-
-int PortTouchPad_DirectMode(void) {
-  if (Mode() == 0) return PORT_TOUCH_DIRECT_OFF;
-  Refresh();
-  if (TouchInputDisabledNow()) return PORT_TOUCH_DIRECT_OFF;
-  return sCfg.direct;
-}
 
 }
 
@@ -1644,22 +1313,6 @@ void RunScript() {
     } else if (s.op == "tapxy") {
       const ImVec2 sc = Screen();
       Pulse(std::strtof(s.a.c_str(), nullptr) * sc.x, s.x * sc.y, 4);
-    } else if (s.op == "dragxy") {
-      float x0 = 0.f, y0 = 0.f, x1 = 0.f, y1 = 0.f;
-      if (std::sscanf(s.a.c_str(), "%f,%f", &x0, &y0) == 2) {
-        x1 = s.x;
-        y1 = s.y;
-        const ImVec2 sc = Screen();
-        x0 *= sc.x;
-        y0 *= sc.y;
-        x1 *= sc.x;
-        y1 *= sc.y;
-        const SDL_FingerID id = sNextTestFinger++;
-        PushFinger(SDL_EVENT_FINGER_DOWN, id, x0, y0);
-        PushFinger(SDL_EVENT_FINGER_MOTION, id, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f);
-        PushFinger(SDL_EVENT_FINGER_MOTION, id, x1, y1);
-        PushFinger(SDL_EVENT_FINGER_UP, id, x1, y1);
-      }
     } else if (s.op == "row") {
       bool found = false;
       for (const RowRect& r : sRows) {
@@ -1770,16 +1423,7 @@ void PortTouchPad_Pump(void) {
   static bool was = false;
   PADStatus st{};
   st.err = PAD_ERR_NONE;
-  const bool disabled = TouchInputDisabledNow();
-  if (disabled && sMine == 0) {
-    for (int c = 0; c < kCount; c++) {
-      if (sDown[c]) Release(c);
-    }
-    for (Finger& f : sFinger) {
-      if (f.used && f.role == 1) f.used = false;
-    }
-  }
-  const bool active = !disabled && Visible() && sMine == 0 && sCfg.show != 2;
+  const bool active = Visible() && sMine == 0 && sCfg.show != 2;
   bool any = false;
   if (active) {
     if (DownNow(kA)) st.button |= PAD_BUTTON_A, st.analogA = 255;
@@ -1824,20 +1468,7 @@ void PortTouchPad_Frame(void) {
     wasShown = shown;
   }
   ImDrawList* dl = port_imgui::Foreground();
-  if (TouchInputDisabledNow() && sMine == 0) {
-    if (sCfg.enabled == 2 && !ControllerConnected() && !PortMenu_Active()) {
-      DrawUnlockPill(dl);
-    }
-    ToastDraw(dl);
-    return;
-  }
-  bool cancellable = false;
-  const int gameMode = ActiveGameTouchMode(&cancellable);
   if (shown && sMine == 0) DrawOverlayOnly(dl, false);
-  if (sMine == 0 && sCfg.direct != PORT_TOUCH_DIRECT_OFF) {
-    DrawBackPill(dl, gameMode, cancellable);
-  }
-  DrawRipples(dl);
   ToastDraw(dl);
 }
 
