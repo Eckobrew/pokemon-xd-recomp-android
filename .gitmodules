@@ -1,6 +1,7 @@
 [submodule "third_party/aurora"]
 	path = third_party/aurora
-	url = https://github.com/encounter/aurora
+	url = https://github.com/Eckobrew/aurora-android-patches.git
+	branch = pokemon-xd-android
 [submodule "third_party/SDL"]
 	path = third_party/SDL
 	url = https://github.com/libsdl-org/SDL
